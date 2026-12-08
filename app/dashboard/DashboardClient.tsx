@@ -136,6 +136,7 @@ export default function DashboardClient({
         <div className="grid lg:grid-cols-3 gap-6 items-start">
           <AddProductForm
             storeId={store.id}
+            isPro={store.planType === 'PRO'}
             onProductAdded={(newProduct) =>
               setProducts((prev) => [newProduct, ...prev])
             }
