@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   }
 
   const [storeRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, slug, whatsapp_number, plan_type, plan_expires_at 
+    `SELECT id, name, slug, whatsapp_number, description, address, opening_hours, logo_url, is_open, plan_type, plan_expires_at 
      FROM stores WHERE id = ? LIMIT 1`,
     [session.storeId]
   );
@@ -37,6 +37,11 @@ export default async function DashboardPage() {
     name: String(store.name),
     slug: String(store.slug),
     whatsappNumber: String(store.whatsapp_number),
+    description: store.description ? String(store.description) : '',
+    address: store.address ? String(store.address) : '',
+    openingHours: store.opening_hours ? String(store.opening_hours) : '',
+    logoUrl: store.logo_url ? String(store.logo_url) : null,
+    isOpen: store.is_open !== undefined ? Number(store.is_open) : 1,
     planType: isProActive ? 'PRO' : 'FREE',
     planExpiresAt: store.plan_expires_at
       ? new Date(store.plan_expires_at).toISOString()
