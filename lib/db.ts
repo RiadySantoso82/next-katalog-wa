@@ -6,9 +6,14 @@ const databaseUrl = `mysql://${encodeURIComponent(process.env.DB_USER!)}:${encod
 
 const baseConn = connect({ url: databaseUrl });
 
-function normalizeResult(res: unknown) {
+export interface MutationResult {
+  insertId: number;
+  affectedRows: number;
+}
+
+function normalizeResult<T>(res: unknown): [T, unknown[]] {
   if (Array.isArray(res)) {
-    return [res, []];
+    return [res as T, []];
   }
 
   const obj = (res || {}) as {
@@ -18,29 +23,32 @@ function normalizeResult(res: unknown) {
     types?: Record<string, string> | null;
   };
 
-  // Jika query adalah INSERT / UPDATE / DELETE (memiliki lastInsertId > 0 atau tidak memiliki column types)
-  const hasInsertId = obj.lastInsertId !== undefined && obj.lastInsertId !== null && Number(obj.lastInsertId) > 0;
-  const isMutation = hasInsertId || (obj.rows && obj.rows.length === 0 && !obj.types);
+  const hasInsertId =
+    obj.lastInsertId !== undefined &&
+    obj.lastInsertId !== null &&
+    Number(obj.lastInsertId) > 0;
+  const isMutation =
+    hasInsertId || (obj.rows && obj.rows.length === 0 && !obj.types);
 
   if (isMutation) {
     return [
       {
         insertId: Number(obj.lastInsertId || 0),
         affectedRows: Number(obj.rowsAffected || 0),
-      },
+      } as unknown as T,
       [],
     ];
   }
 
   if (Array.isArray(obj.rows)) {
-    return [obj.rows, []];
+    return [obj.rows as T, []];
   }
 
   return [
     {
       insertId: Number(obj.lastInsertId || 0),
       affectedRows: Number(obj.rowsAffected || 0),
-    },
+    } as unknown as T,
     [],
   ];
 }
@@ -71,10 +79,11 @@ class ServerlessConnection {
     }
   }
 
-  async execute(sql: string, params: unknown[] = []) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async execute<T = any>(sql: string, params: unknown[] = []): Promise<[T, unknown[]]> {
     const executor = this.tx ?? this.conn;
     const res = await executor.execute(sql, params, { fullResult: true });
-    return normalizeResult(res);
+    return normalizeResult<T>(res);
   }
 
   release() {
@@ -83,9 +92,10 @@ class ServerlessConnection {
 }
 
 export const db = {
-  async execute(sql: string, params: unknown[] = []) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async execute<T = any>(sql: string, params: unknown[] = []): Promise<[T, unknown[]]> {
     const res = await baseConn.execute(sql, params, { fullResult: true });
-    return normalizeResult(res);
+    return normalizeResult<T>(res);
   },
 
   async getConnection() {
