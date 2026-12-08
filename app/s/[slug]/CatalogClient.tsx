@@ -12,6 +12,8 @@ import {
   ImageIcon,
 } from 'lucide-react';
 
+import ThemeToggle from '@/components/ThemeToggle';
+
 interface StorePublic {
   id: number;
   name: string;
@@ -125,36 +127,27 @@ export default function CatalogClient({
   return (
     <div className="min-h-screen bg-slate-50 pb-28">
       {/* Header Profil Toko */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-2xl mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <Store className="w-6 h-6" />
+      <header className="bg-emerald-600 dark:bg-emerald-700 text-white">
+        <div className="max-w-2xl mx-auto px-4 pt-6 pb-8">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center font-extrabold text-xl shrink-0">
+                {store.name.substring(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <h1 className="font-extrabold text-xl leading-tight">{store.name}</h1>
+                {store.description && (
+                  <p className="text-xs sm:text-sm text-emerald-100 mt-1 leading-relaxed">
+                    {store.description}
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="min-w-0">
-              <h1 className="font-bold text-lg text-slate-900 truncate">
-                {store.name}
-              </h1>
-              {store.description ? (
-                <p className="text-xs text-slate-500 truncate">{store.description}</p>
-              ) : (
-                <p className="text-xs text-emerald-600 font-medium">
-                  Pilih produk lalu kirim pesanan ke WhatsApp
-                </p>
-              )}
-            </div>
-          </div>
 
-          {/* Kolom Pencarian */}
-          <div className="mt-3.5 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari menu atau produk..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-emerald-500 text-sm focus:outline-none transition"
-            />
+            {/* Tombol Toggle Tema */}
+            <div className="shrink-0">
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </header>
