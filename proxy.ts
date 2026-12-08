@@ -4,11 +4,10 @@ import { jwtVerify } from 'jose';
 
 const secretKey = new TextEncoder().encode(process.env.JWT_SECRET!);
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const token = req.cookies.get('katalog_session')?.value;
   const { pathname } = req.nextUrl;
 
-  // Proteksi semua route di bawah /dashboard
   if (pathname.startsWith('/dashboard')) {
     if (!token) {
       return NextResponse.redirect(new URL('/login', req.url));
@@ -18,7 +17,6 @@ export async function middleware(req: NextRequest) {
       await jwtVerify(token, secretKey);
       return NextResponse.next();
     } catch {
-      // Token expired atau tidak valid
       const response = NextResponse.redirect(new URL('/login', req.url));
       response.cookies.delete('katalog_session');
       return response;

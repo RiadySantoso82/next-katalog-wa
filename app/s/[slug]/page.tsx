@@ -1,0 +1,73 @@
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { Metadata } from 'next';
+import { db } from '@/lib/db';
+import { RowDataPacket } from 'mysql2';
+import CatalogClient from './CatalogClient';
+
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const [rows] = await db.execute<RowDataPacket[]>(
+    `SELECT name, description FROM stores WHERE slug = ? AND is_active = 1 LIMIT 1`,
+    [slug]
+  );
+
+  const store = rows[0];
+  if (!store) {
+    return { title: 'Toko Tidak Ditemukan' };
+  }
+
+  return {
+    title: `${store.name} — Katalog & Order WhatsApp`,
+    description:
+      store.description ||
+      `Lihat daftar menu dan produk terbaru dari ${store.name}. Pesan langsung via WhatsApp.`,
+  };
+}
+
+export default async function PublicCatalogPage({ params }: Props) {
+  await connection();
+  const { slug } = await params;
+
+  const [storeRows] = await db.execute<RowDataPacket[]>(
+    `SELECT id, name, slug, whatsapp_number, description 
+     FROM stores WHERE slug = ? AND is_active = 1 LIMIT 1`,
+    [slug]
+  );
+
+  const store = storeRows[0];
+  if (!store) {
+    notFound();
+  }
+
+  const [productRows] = await db.execute<RowDataPacket[]>(
+    `SELECT id, name, description, price, image_url, is_available 
+     FROM products 
+     WHERE store_id = ? 
+     ORDER BY is_available DESC, sort_order ASC, id DESC`,
+    [store.id]
+  );
+
+  const serializedStore = {
+    id: Number(store.id),
+    name: String(store.name),
+    slug: String(store.slug),
+    whatsappNumber: String(store.whatsapp_number),
+    description: store.description ? String(store.description) : '',
+  };
+
+  const serializedProducts = productRows.map((p) => ({
+    id: Number(p.id),
+    name: String(p.name),
+    description: p.description ? String(p.description) : '',
+    price: Number(p.price),
+    image_url: p.image_url ? String(p.image_url) : null,
+    is_available: Number(p.is_available),
+  }));
+
+  return <CatalogClient store={serializedStore} products={serializedProducts} />;
+}

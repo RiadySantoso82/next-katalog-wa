@@ -13,7 +13,17 @@ export async function POST(req: Request) {
     const { planDays = 30, buyerPhone = '08123456789' } = await req.json();
     const amount = planDays === 365 ? 399000 : 49000;
     const merchantOrderId = `SUB-${session.storeId}-${Date.now()}`;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL!;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+    const isLocalhost =
+      appUrl.includes('localhost') ||
+      appUrl.includes('127.0.0.1') ||
+      appUrl.includes('192.168.');
+
+    // iPaymu v2 mewajibkan notifyUrl berupa domain publik http(s) yang valid
+    const notifyUrl = isLocalhost
+      ? 'https://example.com/api/webhook/ipaymu'
+      : `${appUrl}/api/webhook/ipaymu`;
 
     await db.execute(
       `INSERT INTO subscription_transactions 
@@ -29,9 +39,9 @@ export async function POST(req: Request) {
       buyerName: session.name,
       buyerPhone,
       buyerEmail: session.email,
-      returnUrl: `${appUrl}/dashboard/billing?status=success`,
-      cancelUrl: `${appUrl}/dashboard/billing?status=cancel`,
-      notifyUrl: `${appUrl}/api/webhook/ipaymu`,
+      returnUrl: `${appUrl}/dashboard?status=success`,
+      cancelUrl: `${appUrl}/dashboard?status=cancel`,
+      notifyUrl,
     });
 
     await db.execute(
@@ -47,7 +57,8 @@ export async function POST(req: Request) {
     });
   } catch (error: unknown) {
     console.error('Checkout Error:', error);
-    const message = error instanceof Error ? error.message : 'Internal Server Error';
+    const message =
+      error instanceof Error ? error.message : 'Internal Server Error';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

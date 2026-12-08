@@ -1,0 +1,63 @@
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { RowDataPacket } from 'mysql2';
+import DashboardClient from './DashboardClient';
+
+export default async function DashboardPage() {
+  const session = await getSession();
+  if (!session) {
+    redirect('/login');
+  }
+
+  const [storeRows] = await db.execute<RowDataPacket[]>(
+    `SELECT id, name, slug, whatsapp_number, plan_type, plan_expires_at 
+     FROM stores WHERE id = ? LIMIT 1`,
+    [session.storeId]
+  );
+
+  const store = storeRows[0];
+  if (!store) {
+    redirect('/login');
+  }
+
+  const [productRows] = await db.execute<RowDataPacket[]>(
+    `SELECT id, name, description, price, image_url, image_file_id, is_available 
+     FROM products WHERE store_id = ? ORDER BY id DESC`,
+    [session.storeId]
+  );
+
+  const isProActive =
+    store.plan_type === 'PRO' &&
+    store.plan_expires_at &&
+    new Date(store.plan_expires_at) > new Date();
+
+  const serializedStore = {
+    id: Number(store.id),
+    name: String(store.name),
+    slug: String(store.slug),
+    whatsappNumber: String(store.whatsapp_number),
+    planType: isProActive ? 'PRO' : 'FREE',
+    planExpiresAt: store.plan_expires_at
+      ? new Date(store.plan_expires_at).toISOString()
+      : null,
+  };
+
+  const serializedProducts = productRows.map((p) => ({
+    id: Number(p.id),
+    name: String(p.name),
+    description: p.description ? String(p.description) : '',
+    price: Number(p.price),
+    image_url: p.image_url ? String(p.image_url) : null,
+    image_file_id: p.image_file_id ? String(p.image_file_id) : null,
+    is_available: Number(p.is_available),
+  }));
+
+  return (
+    <DashboardClient
+      store={serializedStore}
+      initialProducts={serializedProducts}
+      appUrl={process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}
+    />
+  );
+}
