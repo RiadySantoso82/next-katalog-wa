@@ -1,10 +1,13 @@
-import { connect, Connection, Tx } from '@tidbcloud/serverless';
+import { connect } from '@tidbcloud/serverless';
 
 const databaseUrl = `mysql://${encodeURIComponent(process.env.DB_USER!)}:${encodeURIComponent(
   process.env.DB_PASSWORD!
 )}@${process.env.DB_HOST}/${process.env.DB_NAME}`;
 
 const baseConn = connect({ url: databaseUrl });
+
+type BaseConnection = typeof baseConn;
+type BaseTx = Awaited<ReturnType<BaseConnection['begin']>>;
 
 export interface MutationResult {
   insertId: number;
@@ -54,10 +57,10 @@ function normalizeResult<T>(res: unknown): [T, unknown[]] {
 }
 
 class ServerlessConnection {
-  private tx: Tx | null = null;
-  private conn: Connection;
+  private tx: BaseTx | null = null;
+  private conn: BaseConnection;
 
-  constructor(conn: Connection) {
+  constructor(conn: BaseConnection) {
     this.conn = conn;
   }
 
