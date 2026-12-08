@@ -22,8 +22,8 @@ export default async function DashboardPage() {
   }
 
   const [productRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, description, price, image_url, image_file_id, is_available 
-     FROM products WHERE store_id = ? ORDER BY id DESC`,
+    `SELECT id, name, description, price, compare_at_price, variants, image_url, image_file_id, is_available 
+    FROM products WHERE store_id = ? ORDER BY id DESC`,
     [session.storeId]
   );
 
@@ -56,6 +56,12 @@ export default async function DashboardPage() {
     image_url: p.image_url ? String(p.image_url) : null,
     image_file_id: p.image_file_id ? String(p.image_file_id) : null,
     is_available: Number(p.is_available),
+    compare_at_price: p.compare_at_price ? Number(p.compare_at_price) : null,
+    variants: p.variants
+      ? typeof p.variants === 'string'
+        ? JSON.parse(p.variants)
+        : p.variants
+      : null,
   }));
 
   return (

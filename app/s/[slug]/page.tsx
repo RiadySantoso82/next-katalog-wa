@@ -45,7 +45,7 @@ export default async function PublicCatalogPage({ params }: Props) {
   }
 
   const [productRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, description, price, image_url, is_available 
+    `SELECT id, name, description, price, compare_at_price, variants, image_url, is_available 
      FROM products 
      WHERE store_id = ? 
      ORDER BY is_available DESC, sort_order ASC, id DESC`,
@@ -64,14 +64,28 @@ export default async function PublicCatalogPage({ params }: Props) {
     isOpen: store.is_open !== undefined ? Number(store.is_open) : 1,
   };
 
-  const serializedProducts = productRows.map((p) => ({
-    id: Number(p.id),
-    name: String(p.name),
-    description: p.description ? String(p.description) : '',
-    price: Number(p.price),
-    image_url: p.image_url ? String(p.image_url) : null,
-    is_available: Number(p.is_available),
-  }));
+  const serializedProducts = productRows.map((p) => {
+    let parsedVariants = null;
+    if (p.variants) {
+      try {
+        parsedVariants =
+          typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants;
+      } catch {
+        parsedVariants = null;
+      }
+    }
+
+    return {
+      id: Number(p.id),
+      name: String(p.name),
+      description: p.description ? String(p.description) : '',
+      price: Number(p.price),
+      compare_at_price: p.compare_at_price ? Number(p.compare_at_price) : null,
+      variants: Array.isArray(parsedVariants) && parsedVariants.length > 0 ? parsedVariants : null,
+      image_url: p.image_url ? String(p.image_url) : null,
+      is_available: Number(p.is_available),
+    };
+  });
 
   return <CatalogClient store={serializedStore} products={serializedProducts} />;
 }

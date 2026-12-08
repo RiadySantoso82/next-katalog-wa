@@ -10,6 +10,31 @@ const imagekit = new ImageKit({
   urlEndpoint: process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT!,
 });
 
+interface VariantInput {
+  name?: string;
+  price?: number | string;
+}
+
+function normalizeVariants(variants: unknown): { name: string; price: number }[] | null {
+  if (!Array.isArray(variants) || variants.length === 0) return null;
+
+  const cleaned = variants
+    .filter(
+      (v): v is VariantInput =>
+        typeof v === 'object' &&
+        v !== null &&
+        typeof (v as VariantInput).name === 'string' &&
+        (v as VariantInput).name!.trim() !== '' &&
+        Number((v as VariantInput).price) >= 0
+    )
+    .map((v) => ({
+      name: v.name!.trim(),
+      price: Number(v.price),
+    }));
+
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 // 1. Tambah Produk Baru
 export async function POST(req: Request) {
   try {
@@ -18,7 +43,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { name, description, price, categoryId, imageUrl, imageFileId } = await req.json();
+    const {
+      name,
+      description,
+      price,
+      compareAtPrice,
+      variants,
+      categoryId,
+      imageUrl,
+      imageFileId,
+    } = await req.json();
 
     if (!name || price === undefined || Number(price) < 0) {
       return NextResponse.json(
@@ -42,13 +76,24 @@ export async function POST(req: Request) {
       store.plan_expires_at &&
       new Date(store.plan_expires_at) > new Date();
 
+    const cleanVariants = normalizeVariants(variants);
+
+    if (cleanVariants && !isProActive) {
+      if (imageFileId) {
+        await imagekit.deleteFile(imageFileId).catch(() => {});
+      }
+      return NextResponse.json(
+        { error: 'Fitur Varian Produk hanya tersedia untuk paket Merchant PRO.' },
+        { status: 403 }
+      );
+    }
+
     if (!isProActive) {
       const [countRows] = await db.execute<RowDataPacket[]>(
         `SELECT COUNT(*) AS total FROM products WHERE store_id = ?`,
         [session.storeId]
       );
       if (Number(countRows[0].total) >= 10) {
-        // Jika upload gambar sudah terlanjur masuk ImageKit tapi kuota DB penuh, hapus file ImageKit-nya
         if (imageFileId) {
           await imagekit.deleteFile(imageFileId).catch(() => {});
         }
@@ -63,16 +108,24 @@ export async function POST(req: Request) {
     }
 
     const parsedCategoryId = categoryId ? Number(categoryId) : null;
+    const parsedPrice = Number(price);
+    const parsedCompareAtPrice =
+      compareAtPrice && Number(compareAtPrice) > parsedPrice
+        ? Number(compareAtPrice)
+        : null;
 
     const [result] = await db.execute<ResultSetHeader>(
-      `INSERT INTO products (store_id, category_id, name, description, price, image_url, image_file_id, is_available)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO products (
+        store_id, category_id, name, description, price, compare_at_price, variants, image_url, image_file_id, is_available
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         session.storeId,
         parsedCategoryId,
         name.trim(),
         description?.trim() || null,
-        Number(price),
+        parsedPrice,
+        parsedCompareAtPrice,
+        cleanVariants ? JSON.stringify(cleanVariants) : null,
         imageUrl || null,
         imageFileId || null,
       ]
@@ -85,7 +138,9 @@ export async function POST(req: Request) {
         category_id: parsedCategoryId,
         name: name.trim(),
         description: description?.trim() || '',
-        price: Number(price),
+        price: parsedPrice,
+        compare_at_price: parsedCompareAtPrice,
+        variants: cleanVariants,
         image_url: imageUrl || null,
         image_file_id: imageFileId || null,
         is_available: 1,
@@ -105,10 +160,39 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { id, name, description, price, categoryId, imageUrl, imageFileId } = await req.json();
+    const {
+      id,
+      name,
+      description,
+      price,
+      compareAtPrice,
+      variants,
+      categoryId,
+      imageUrl,
+      imageFileId,
+    } = await req.json();
 
     if (!id || !name || price === undefined || Number(price) < 0) {
       return NextResponse.json({ error: 'Data produk tidak lengkap' }, { status: 400 });
+    }
+
+    // Cek status PRO untuk fitur varian saat edit
+    const [storeRows] = await db.execute<RowDataPacket[]>(
+      `SELECT plan_type, plan_expires_at FROM stores WHERE id = ? LIMIT 1`,
+      [session.storeId]
+    );
+    const store = storeRows[0];
+    const isProActive =
+      store?.plan_type === 'PRO' &&
+      store?.plan_expires_at &&
+      new Date(store.plan_expires_at) > new Date();
+
+    const cleanVariants = normalizeVariants(variants);
+    if (cleanVariants && !isProActive) {
+      return NextResponse.json(
+        { error: 'Fitur Varian Produk hanya tersedia untuk paket Merchant PRO.' },
+        { status: 403 }
+      );
     }
 
     const [existingRows] = await db.execute<RowDataPacket[]>(
@@ -121,16 +205,23 @@ export async function PUT(req: Request) {
     }
 
     const parsedCategoryId = categoryId ? Number(categoryId) : null;
+    const parsedPrice = Number(price);
+    const parsedCompareAtPrice =
+      compareAtPrice && Number(compareAtPrice) > parsedPrice
+        ? Number(compareAtPrice)
+        : null;
 
     await db.execute(
       `UPDATE products 
-       SET category_id = ?, name = ?, description = ?, price = ?, image_url = ?, image_file_id = ?
+       SET category_id = ?, name = ?, description = ?, price = ?, compare_at_price = ?, variants = ?, image_url = ?, image_file_id = ?
        WHERE id = ? AND store_id = ?`,
       [
         parsedCategoryId,
         name.trim(),
         description?.trim() || null,
-        Number(price),
+        parsedPrice,
+        parsedCompareAtPrice,
+        cleanVariants ? JSON.stringify(cleanVariants) : null,
         imageUrl || null,
         imageFileId || null,
         id,
@@ -138,7 +229,6 @@ export async function PUT(req: Request) {
       ]
     );
 
-    // Jika foto diganti dengan file baru, hapus file lama di ImageKit
     if (
       existing.image_file_id &&
       existing.image_file_id !== imageFileId
@@ -155,7 +245,9 @@ export async function PUT(req: Request) {
         category_id: parsedCategoryId,
         name: name.trim(),
         description: description?.trim() || '',
-        price: Number(price),
+        price: parsedPrice,
+        compare_at_price: parsedCompareAtPrice,
+        variants: cleanVariants,
         image_url: imageUrl || null,
         image_file_id: imageFileId || null,
       },

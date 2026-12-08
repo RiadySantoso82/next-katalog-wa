@@ -10,16 +10,28 @@ export interface StorePublic {
   isOpen: number;
 }
 
+export interface ProductVariant {
+  name: string;
+  price: number;
+}
+
 export interface ProductPublic {
   id: number;
   name: string;
   description: string;
   price: number;
+  compare_at_price: number | null;
+  variants: ProductVariant[] | null;
   image_url: string | null;
   is_available: number;
 }
 
-export interface CartItem extends ProductPublic {
+export interface CartItem {
+  cartKey: string;
+  productId: number;
+  name: string;
+  variantName: string | null;
+  unitPrice: number;
   qty: number;
   subtotal: number;
 }

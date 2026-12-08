@@ -5,7 +5,7 @@ import CatalogHeader from './CatalogHeader';
 import ProductGrid from './ProductGrid';
 import FloatingCartBar from './FloatingCartBar';
 import CheckoutModal from './CheckoutModal';
-import { StorePublic, ProductPublic } from './types';
+import { StorePublic, ProductPublic, CartItem } from './types';
 
 export default function CatalogClient({
   store,
@@ -15,7 +15,7 @@ export default function CatalogClient({
   products: ProductPublic[];
 }) {
   const [search, setSearch] = useState('');
-  const [cart, setCart] = useState<Record<number, number>>({});
+  const [cart, setCart] = useState<Record<string, number>>({});
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const isStoreOpen = store.isOpen === 1;
@@ -30,34 +30,60 @@ export default function CatalogClient({
     );
   }, [products, search]);
 
-  function addToCart(productId: number) {
+  function makeCartKey(productId: number, variantName: string | null) {
+    return variantName ? `${productId}::${variantName}` : `${productId}`;
+  }
+
+  function addToCart(productId: number, variantName: string | null) {
     if (!isStoreOpen) return;
+    const key = makeCartKey(productId, variantName);
     setCart((prev) => ({
       ...prev,
-      [productId]: (prev[productId] || 0) + 1,
+      [key]: (prev[key] || 0) + 1,
     }));
   }
 
-  function removeFromCart(productId: number) {
+  function removeFromCart(productId: number, variantName: string | null) {
+    const key = makeCartKey(productId, variantName);
     setCart((prev) => {
-      const current = prev[productId] || 0;
+      const current = prev[key] || 0;
       if (current <= 1) {
         const copy = { ...prev };
-        delete copy[productId];
+        delete copy[key];
         return copy;
       }
-      return { ...prev, [productId]: current - 1 };
+      return { ...prev, [key]: current - 1 };
     });
   }
 
-  const cartItems = useMemo(() => {
-    return products
-      .filter((p) => (cart[p.id] || 0) > 0)
-      .map((p) => ({
-        ...p,
-        qty: cart[p.id],
-        subtotal: p.price * cart[p.id],
-      }));
+  const cartItems = useMemo<CartItem[]>(() => {
+    const productMap = new Map(products.map((p) => [p.id, p]));
+    const items: CartItem[] = [];
+
+    for (const [key, qty] of Object.entries(cart)) {
+      if (qty <= 0) continue;
+      const [idStr, variantName] = key.split('::');
+      const product = productMap.get(Number(idStr));
+      if (!product) continue;
+
+      const matchedVariant = variantName
+        ? product.variants?.find((v) => v.name === variantName)
+        : null;
+
+      const unitPrice = matchedVariant ? matchedVariant.price : product.price;
+
+      items.push({
+        cartKey: key,
+        productId: product.id,
+        name: product.name,
+        variantName: matchedVariant ? matchedVariant.name : null,
+        unitPrice,
+        qty,
+        subtotal: unitPrice * qty,
+      });
+    }
+
+    return items;
   }, [products, cart]);
 
   const totalItems = useMemo(

@@ -94,8 +94,9 @@ export default function CheckoutModal({
     ];
 
     cartItems.forEach((item, index) => {
+      const variantLabel = item.variantName ? ` [${item.variantName}]` : '';
       lines.push(
-        `${index + 1}. *${item.name}* (${item.qty}x) — Rp ${item.subtotal.toLocaleString('id-ID')}`
+        `${index + 1}. *${item.name}${variantLabel}* (${item.qty}x) — Rp ${item.subtotal.toLocaleString('id-ID')}`
       );
     });
 
@@ -145,13 +146,18 @@ export default function CheckoutModal({
         <div className="py-3.5 space-y-2 border-b border-slate-100 dark:border-slate-800">
           {cartItems.map((item) => (
             <div
-              key={item.id}
+              key={item.cartKey}
               className="flex items-center justify-between text-sm"
             >
               <div>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   {item.name}
                 </span>
+                {item.variantName && (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium">
+                    {item.variantName}
+                  </span>
+                )}
                 <span className="text-slate-400 dark:text-slate-500 ml-1.5">
                   x{item.qty}
                 </span>

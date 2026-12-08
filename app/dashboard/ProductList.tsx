@@ -54,9 +54,32 @@ export default function ProductList({
                   <h3 className="font-semibold text-slate-900 dark:text-white text-sm truncate">
                     {product.name}
                   </h3>
-                  <p className="text-emerald-600 dark:text-emerald-400 font-bold text-sm mt-0.5">
-                    Rp {product.price.toLocaleString('id-ID')}
-                  </p>
+
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                      Rp {product.price.toLocaleString('id-ID')}
+                    </p>
+                    {product.compare_at_price &&
+                      product.compare_at_price > product.price && (
+                        <span className="text-xs text-slate-400 dark:text-slate-500 line-through">
+                          Rp {product.compare_at_price.toLocaleString('id-ID')}
+                        </span>
+                      )}
+                  </div>
+
+                  {Array.isArray(product.variants) && product.variants.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {product.variants.map((v) => (
+                        <span
+                          key={v.name}
+                          className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-medium"
+                        >
+                          {v.name}: Rp {v.price.toLocaleString('id-ID')}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {product.description && (
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {product.description}
