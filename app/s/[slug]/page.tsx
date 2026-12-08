@@ -34,7 +34,7 @@ export default async function PublicCatalogPage({ params }: Props) {
   const { slug } = await params;
 
   const [storeRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, slug, whatsapp_number, description, logo_url, address, opening_hours, is_open 
+    `SELECT id, name, slug, whatsapp_number, description, logo_url, address, opening_hours, is_open, plan_type, plan_expires_at 
      FROM stores WHERE slug = ? AND is_active = 1 LIMIT 1`,
     [slug]
   );
@@ -52,6 +52,12 @@ export default async function PublicCatalogPage({ params }: Props) {
     [store.id]
   );
 
+  const isProActive = Boolean(
+    store.plan_type === 'PRO' &&
+      store.plan_expires_at &&
+      new Date(store.plan_expires_at) > new Date()
+  );
+
   const serializedStore = {
     id: Number(store.id),
     name: String(store.name),
@@ -62,6 +68,7 @@ export default async function PublicCatalogPage({ params }: Props) {
     address: store.address ? String(store.address) : '',
     openingHours: store.opening_hours ? String(store.opening_hours) : '',
     isOpen: store.is_open !== undefined ? Number(store.is_open) : 1,
+    isPro: isProActive,
   };
 
   const serializedProducts = productRows.map((p) => {

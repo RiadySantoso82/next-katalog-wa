@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import Link from 'next/link';
+import { Store } from 'lucide-react';
 import CatalogHeader from './CatalogHeader';
 import ProductGrid from './ProductGrid';
 import FloatingCartBar from './FloatingCartBar';
@@ -97,23 +99,44 @@ export default function CatalogClient({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-28 transition-colors">
-      <CatalogHeader
-        store={store}
-        isStoreOpen={isStoreOpen}
-        search={search}
-        onSearchChange={setSearch}
-      />
-
-      <main className="max-w-2xl mx-auto px-4 pt-5">
-        <ProductGrid
-          products={filteredProducts}
-          cart={cart}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-28 transition-colors flex flex-col justify-between">
+      <div>
+        <CatalogHeader
+          store={store}
           isStoreOpen={isStoreOpen}
-          onAdd={addToCart}
-          onRemove={removeFromCart}
+          search={search}
+          onSearchChange={setSearch}
         />
-      </main>
+
+        <main className="max-w-2xl mx-auto px-4 pt-5">
+          <ProductGrid
+            products={filteredProducts}
+            cart={cart}
+            isStoreOpen={isStoreOpen}
+            onAdd={addToCart}
+            onRemove={removeFromCart}
+          />
+        </main>
+      </div>
+
+      {/* Footer Watermark Branding (Hanya tampil untuk paket FREE) */}
+      {!store.isPro && (
+        <footer className="max-w-2xl mx-auto px-4 pt-10 pb-4 text-center">
+          <Link
+            href="/"
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 shadow-2xs transition"
+          >
+            <Store className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>
+              Dibuat gratis dengan{' '}
+              <strong className="font-bold text-slate-800 dark:text-slate-200">
+                KatalogWA
+              </strong>
+            </span>
+          </Link>
+        </footer>
+      )}
 
       {isStoreOpen && (
         <FloatingCartBar

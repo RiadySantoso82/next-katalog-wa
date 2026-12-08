@@ -8,6 +8,7 @@ export interface StorePublic {
   address: string;
   openingHours: string;
   isOpen: number;
+  isPro: boolean;
 }
 
 export interface ProductVariant {
