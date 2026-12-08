@@ -5,6 +5,8 @@ export interface StorePublic {
   whatsappNumber: string;
   description: string;
   logoUrl: string | null;
+  qrisUrl?: string | null;
+  bankInfo?: string | null;
   address: string;
   openingHours: string;
   isOpen: number;

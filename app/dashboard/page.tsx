@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   }
 
   const [storeRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, slug, whatsapp_number, description, address, opening_hours, logo_url, is_open, plan_type, plan_expires_at 
+    `SELECT id, name, slug, whatsapp_number, description, address, opening_hours, logo_url, qris_url, bank_info, is_open, plan_type, plan_expires_at 
      FROM stores WHERE id = ? LIMIT 1`,
     [session.storeId]
   );
@@ -23,7 +23,7 @@ export default async function DashboardPage() {
 
   const [productRows] = await db.execute<RowDataPacket[]>(
     `SELECT id, name, description, price, compare_at_price, variants, image_url, image_file_id, is_available 
-    FROM products WHERE store_id = ? ORDER BY id DESC`,
+     FROM products WHERE store_id = ? ORDER BY id DESC`,
     [session.storeId]
   );
 
@@ -41,6 +41,8 @@ export default async function DashboardPage() {
     address: store.address ? String(store.address) : '',
     openingHours: store.opening_hours ? String(store.opening_hours) : '',
     logoUrl: store.logo_url ? String(store.logo_url) : null,
+    qrisUrl: store.qris_url ? String(store.qris_url) : null,
+    bankInfo: store.bank_info ? String(store.bank_info) : null,
     isOpen: store.is_open !== undefined ? Number(store.is_open) : 1,
     planType: isProActive ? 'PRO' : 'FREE',
     planExpiresAt: store.plan_expires_at

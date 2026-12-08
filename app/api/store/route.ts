@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// PUT: Update Profil Toko
+// PUT: Update Profil, Logo, QRIS & Info Rekening Toko
 export async function PUT(req: NextRequest) {
   try {
     const session = await getSession();
@@ -56,6 +56,10 @@ export async function PUT(req: NextRequest) {
       openingHours,
       logoUrl,
       logoFileId,
+      qrisUrl,
+      qrisFileId,
+      removeQris,
+      bankInfo,
     } = body;
 
     if (!name?.trim() || !whatsappNumber?.trim()) {
@@ -71,13 +75,21 @@ export async function PUT(req: NextRequest) {
     }
 
     const [rows] = await db.execute<RowDataPacket[]>(
-      `SELECT logo_file_id FROM stores WHERE user_id = ? LIMIT 1`,
+      `SELECT logo_file_id, qris_file_id FROM stores WHERE user_id = ? LIMIT 1`,
       [session.userId]
     );
 
-    const oldFileId = rows[0]?.logo_file_id;
-    if (oldFileId && logoFileId && oldFileId !== logoFileId) {
-      await deleteImageKitFile(String(oldFileId));
+    const oldLogoFileId = rows[0]?.logo_file_id;
+    if (oldLogoFileId && logoFileId && oldLogoFileId !== logoFileId) {
+      await deleteImageKitFile(String(oldLogoFileId));
+    }
+
+    const oldQrisFileId = rows[0]?.qris_file_id;
+    if (
+      oldQrisFileId &&
+      ((qrisFileId && oldQrisFileId !== qrisFileId) || removeQris)
+    ) {
+      await deleteImageKitFile(String(oldQrisFileId));
     }
 
     await db.execute(
@@ -88,7 +100,10 @@ export async function PUT(req: NextRequest) {
            address = ?, 
            opening_hours = ?, 
            logo_url = COALESCE(?, logo_url), 
-           logo_file_id = COALESCE(?, logo_file_id)
+           logo_file_id = COALESCE(?, logo_file_id),
+           qris_url = CASE WHEN ? = 1 THEN NULL ELSE COALESCE(?, qris_url) END,
+           qris_file_id = CASE WHEN ? = 1 THEN NULL ELSE COALESCE(?, qris_file_id) END,
+           bank_info = ?
        WHERE user_id = ?`,
       [
         name.trim(),
@@ -98,6 +113,11 @@ export async function PUT(req: NextRequest) {
         openingHours?.trim() || null,
         logoUrl ?? null,
         logoFileId ?? null,
+        removeQris ? 1 : 0,
+        qrisUrl ?? null,
+        removeQris ? 1 : 0,
+        qrisFileId ?? null,
+        bankInfo?.trim() || null,
         session.userId,
       ]
     );

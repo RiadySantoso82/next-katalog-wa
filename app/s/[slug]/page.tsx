@@ -34,7 +34,7 @@ export default async function PublicCatalogPage({ params }: Props) {
   const { slug } = await params;
 
   const [storeRows] = await db.execute<RowDataPacket[]>(
-    `SELECT id, name, slug, whatsapp_number, description, logo_url, address, opening_hours, is_open, plan_type, plan_expires_at 
+    `SELECT id, name, slug, whatsapp_number, description, logo_url, qris_url, bank_info, address, opening_hours, is_open, plan_type, plan_expires_at 
      FROM stores WHERE slug = ? AND is_active = 1 LIMIT 1`,
     [slug]
   );
@@ -65,6 +65,8 @@ export default async function PublicCatalogPage({ params }: Props) {
     whatsappNumber: String(store.whatsapp_number),
     description: store.description ? String(store.description) : '',
     logoUrl: store.logo_url ? String(store.logo_url) : null,
+    qrisUrl: store.qris_url ? String(store.qris_url) : null,
+    bankInfo: store.bank_info ? String(store.bank_info) : null,
     address: store.address ? String(store.address) : '',
     openingHours: store.opening_hours ? String(store.opening_hours) : '',
     isOpen: store.is_open !== undefined ? Number(store.is_open) : 1,
@@ -88,7 +90,10 @@ export default async function PublicCatalogPage({ params }: Props) {
       description: p.description ? String(p.description) : '',
       price: Number(p.price),
       compare_at_price: p.compare_at_price ? Number(p.compare_at_price) : null,
-      variants: Array.isArray(parsedVariants) && parsedVariants.length > 0 ? parsedVariants : null,
+      variants:
+        Array.isArray(parsedVariants) && parsedVariants.length > 0
+          ? parsedVariants
+          : null,
       image_url: p.image_url ? String(p.image_url) : null,
       is_available: Number(p.is_available),
     };

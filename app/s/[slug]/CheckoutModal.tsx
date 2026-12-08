@@ -8,6 +8,11 @@ import {
   Truck,
   MapPin,
   Wallet,
+  Download,
+  Copy,
+  Check,
+  QrCode,
+  Building2,
 } from 'lucide-react';
 import { StorePublic, CartItem, OrderType, PaymentMethod } from './types';
 
@@ -33,6 +38,7 @@ export default function CheckoutModal({
   const [customerAddress, setCustomerAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TRANSFER');
   const [customerNote, setCustomerNote] = useState('');
+  const [copiedBank, setCopiedBank] = useState(false);
 
   useEffect(() => {
     try {
@@ -66,7 +72,20 @@ export default function CheckoutModal({
       case 'QRIS':
         return 'QRIS';
       case 'COD':
-        return orderType === 'PICKUP' ? 'Bayar di Toko (Tunai)' : 'COD / Bayar di Tempat';
+        return orderType === 'PICKUP'
+          ? 'Bayar di Toko (Tunai)'
+          : 'COD / Bayar di Tempat';
+    }
+  }
+
+  async function handleCopyBankInfo() {
+    if (!store.bankInfo) return;
+    try {
+      await navigator.clipboard.writeText(store.bankInfo);
+      setCopiedBank(true);
+      setTimeout(() => setCopiedBank(false), 2000);
+    } catch {
+      // Fallback jika clipboard diblokir browser
     }
   }
 
@@ -106,7 +125,9 @@ export default function CheckoutModal({
     lines.push(`*Nama Pemesan:* ${customerName.trim()}`);
     lines.push(
       `*Tipe Pesanan:* ${
-        orderType === 'DELIVERY' ? 'Kirim ke Alamat (Delivery)' : 'Ambil di Toko (Pickup)'
+        orderType === 'DELIVERY'
+          ? 'Kirim ke Alamat (Delivery)'
+          : 'Ambil di Toko (Pickup)'
       }`
     );
 
@@ -282,6 +303,82 @@ export default function CheckoutModal({
               ))}
             </div>
           </div>
+
+          {/* Kartu QRIS Toko (Tampil jika metode = QRIS dan toko sudah upload qrisUrl) */}
+          {paymentMethod === 'QRIS' && store.qrisUrl && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center space-y-2.5">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <QrCode className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Scan QRIS {store.name}</span>
+              </div>
+
+              <div className="bg-white p-2.5 rounded-xl inline-block border border-slate-200 shadow-2xs">
+                <img
+                  src={store.qrisUrl}
+                  alt={`QRIS ${store.name}`}
+                  className="w-44 h-44 object-contain mx-auto"
+                />
+              </div>
+
+              <div>
+                <a
+                  href={store.qrisUrl}
+                  download={`QRIS-${store.slug}.png`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Simpan / Unduh QRIS</span>
+                </a>
+              </div>
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                Total bayar{' '}
+                <strong className="text-slate-700 dark:text-slate-200">
+                  Rp {totalAmount.toLocaleString('id-ID')}
+                </strong>
+                . Setelah scan, kirim bukti bayar di chat WhatsApp.
+              </p>
+            </div>
+          )}
+
+          {/* Kartu Info Rekening (Tampil jika metode = TRANSFER dan toko sudah mengisi bankInfo) */}
+          {paymentMethod === 'TRANSFER' && store.bankInfo && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Rekening Tujuan Transfer</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyBankInfo}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  {copiedBank ? (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Salin</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <p className="text-xs font-mono whitespace-pre-line text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 select-all">
+                {store.bankInfo}
+              </p>
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Silakan kirim bukti transfer saat chat WhatsApp terbuka.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
