@@ -16,15 +16,21 @@ export default function LandingNavbar({ isLoggedIn }: { isLoggedIn: boolean }) {
         </Link>
 
         <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
-          <a href="#cara-kerja" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+          <Link href="/#cara-kerja" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
             Cara Kerja
-          </a>
-          <a href="#fitur" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+          </Link>
+          <Link href="/#fitur" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
             Fitur Unggulan
-          </a>
-          <a href="#harga" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+          </Link>
+          <Link href="/#harga" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
             Harga Paket
-          </a>
+          </Link>
+          <Link href="/faq" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+            FAQ
+          </Link>
+          <Link href="/kontak" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+            Kontak
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2.5">

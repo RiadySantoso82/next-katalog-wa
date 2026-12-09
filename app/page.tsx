@@ -5,6 +5,7 @@ import HowItWorksSection from '@/components/landing/HowItWorksSection';
 import FeaturesSection from '@/components/landing/FeaturesSection';
 import PricingSection from '@/components/landing/PricingSection';
 import LandingFooter from '@/components/landing/LandingFooter';
+import FaqSection from '@/components/landing/FaqSection';
 
 export default async function HomePage() {
   const session = await getSession();
@@ -17,6 +18,7 @@ export default async function HomePage() {
       <HowItWorksSection />
       <FeaturesSection isLoggedIn={isLoggedIn} />
       <PricingSection isLoggedIn={isLoggedIn} />
+      <FaqSection />
       <LandingFooter />
     </div>
   );
