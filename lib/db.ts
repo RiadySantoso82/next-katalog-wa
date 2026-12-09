@@ -1,3 +1,4 @@
+import 'server-only';
 import { connect } from '@tidbcloud/serverless';
 
 const databaseUrl = `mysql://${encodeURIComponent(process.env.DB_USER!)}:${encodeURIComponent(
@@ -14,7 +15,7 @@ export interface MutationResult {
   affectedRows: number;
 }
 
-function normalizeResult<T>(res: unknown): [T, unknown[]] {
+function normalizeResult<T>(res: unknown, sql: string): [T, unknown[]] {
   if (Array.isArray(res)) {
     return [res as T, []];
   }
@@ -26,14 +27,30 @@ function normalizeResult<T>(res: unknown): [T, unknown[]] {
     types?: Record<string, string> | null;
   };
 
+  // Cek apakah query merupakan perintah pembacaan data (SELECT / SHOW / DESCRIBE / WITH)
+  const trimmedSql = sql.trim().toUpperCase();
+  const isReadQuery =
+    trimmedSql.startsWith('SELECT') ||
+    trimmedSql.startsWith('SHOW') ||
+    trimmedSql.startsWith('DESCRIBE') ||
+    trimmedSql.startsWith('DESC ') ||
+    trimmedSql.startsWith('WITH');
+
+  if (isReadQuery) {
+    return [(Array.isArray(obj.rows) ? obj.rows : []) as unknown as T, []];
+  }
+
   const hasInsertId =
     obj.lastInsertId !== undefined &&
     obj.lastInsertId !== null &&
     Number(obj.lastInsertId) > 0;
-  const isMutation =
-    hasInsertId || (obj.rows && obj.rows.length === 0 && !obj.types);
 
-  if (isMutation) {
+  const hasAffectedRows =
+    obj.rowsAffected !== undefined &&
+    obj.rowsAffected !== null &&
+    Number(obj.rowsAffected) > 0;
+
+  if (hasInsertId || hasAffectedRows || !Array.isArray(obj.rows)) {
     return [
       {
         insertId: Number(obj.lastInsertId || 0),
@@ -43,7 +60,7 @@ function normalizeResult<T>(res: unknown): [T, unknown[]] {
     ];
   }
 
-  if (Array.isArray(obj.rows)) {
+  if (obj.rows.length > 0 || (obj.types && Object.keys(obj.types).length > 0)) {
     return [obj.rows as T, []];
   }
 
@@ -86,7 +103,7 @@ class ServerlessConnection {
   async execute<T = any>(sql: string, params: unknown[] = []): Promise<[T, unknown[]]> {
     const executor = this.tx ?? this.conn;
     const res = await executor.execute(sql, params, { fullResult: true });
-    return normalizeResult<T>(res);
+    return normalizeResult<T>(res, sql);
   }
 
   release() {
@@ -98,7 +115,7 @@ export const db = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async execute<T = any>(sql: string, params: unknown[] = []): Promise<[T, unknown[]]> {
     const res = await baseConn.execute(sql, params, { fullResult: true });
-    return normalizeResult<T>(res);
+    return normalizeResult<T>(res, sql);
   },
 
   async getConnection() {
