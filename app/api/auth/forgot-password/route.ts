@@ -4,6 +4,10 @@ import { db } from '@/lib/db';
 import { sendPasswordResetEmail } from '@/lib/email';
 import { RowDataPacket } from 'mysql2';
 
+const parsedCooldown = Number(process.env.NEXT_PUBLIC_PASSWORD_RESET_COOLDOWN);
+const COOLDOWN_SECONDS =
+  Number.isFinite(parsedCooldown) && parsedCooldown > 0 ? Math.floor(parsedCooldown) : 60;
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -26,10 +30,31 @@ export async function POST(req: Request) {
     if (!users || users.length === 0) {
       return NextResponse.json({
         message: 'Jika email terdaftar, tautan reset password telah dikirim ke inbox Anda.',
+        cooldown: COOLDOWN_SECONDS,
       });
     }
 
     const user = users[0];
+
+    // Cek apakah ada permintaan reset dalam rentang COOLDOWN_SECONDS terakhir (Anti-Spam)
+    const [recentResets] = await db.execute<RowDataPacket[]>(
+      'SELECT TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()) AS elapsed_seconds FROM password_resets WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+      [user.id]
+    );
+
+    if (recentResets && recentResets.length > 0) {
+      const elapsed = Number(recentResets[0].elapsed_seconds ?? 0);
+      if (elapsed >= 0 && elapsed < COOLDOWN_SECONDS) {
+        const retryAfter = COOLDOWN_SECONDS - elapsed;
+        return NextResponse.json(
+          {
+            error: `Mohon tunggu ${retryAfter} detik sebelum meminta tautan reset password lagi.`,
+            retryAfter,
+          },
+          { status: 429 }
+        );
+      }
+    }
 
     // Hapus token lama milik user ini agar tidak menumpuk
     await db.execute('DELETE FROM password_resets WHERE user_id = ?', [user.id]);
@@ -63,6 +88,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       message: 'Jika email terdaftar, tautan reset password telah dikirim ke inbox Anda.',
+      cooldown: COOLDOWN_SECONDS,
     });
   } catch (error) {
     console.error('[Forgot Password Error]:', error);
