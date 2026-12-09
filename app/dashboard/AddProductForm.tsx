@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { ProductItem } from './types';
 
+const parsedMaxMb = Number(process.env.NEXT_PUBLIC_MAX_PRODUCT_IMAGE_MB);
+const MAX_IMAGE_SIZE_MB = parsedMaxMb > 0 ? parsedMaxMb : 5;
+const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
+
 interface AddProductFormProps {
   storeId: number;
   isPro: boolean;
@@ -88,7 +92,6 @@ export default function AddProductForm({
       );
       if (fileInputRef.current) fileInputRef.current.value = '';
 
-      // Scroll halus ke form saat tombol edit diklik (terutama berguna di layar HP)
       formContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
       resetForm();
@@ -99,8 +102,14 @@ export default function AddProductForm({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      setFormError('Ukuran gambar maksimal 5 MB');
+    if (!file.type.startsWith('image/')) {
+      setFormError('File harus berupa gambar (JPG, PNG, atau WebP)');
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setFormError(`Ukuran gambar maksimal ${MAX_IMAGE_SIZE_MB} MB`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -316,7 +325,7 @@ export default function AddProductForm({
                   Pilih foto produk
                 </p>
                 <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  JPG, PNG, WebP (Maks. 5MB)
+                  JPG, PNG, WebP (Maks. {MAX_IMAGE_SIZE_MB}MB)
                 </p>
               </div>
             </div>
@@ -346,7 +355,7 @@ export default function AddProductForm({
           />
         </div>
 
-        {/* Harga Jual & Harga Coret (Label 1 baris agar sejajar sempurna) */}
+        {/* Harga Jual & Harga Coret */}
         <div className="grid grid-cols-2 gap-3 items-end">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 truncate">

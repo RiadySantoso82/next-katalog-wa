@@ -10,6 +10,10 @@ const imagekit = new ImageKit({
   urlEndpoint: process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT!,
 });
 
+const parsedMaxMb = Number(process.env.NEXT_PUBLIC_MAX_PRODUCT_IMAGE_MB);
+const MAX_IMAGE_SIZE_MB = parsedMaxMb > 0 ? parsedMaxMb : 5;
+const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
+
 interface VariantInput {
   name?: string;
   price?: number | string;
@@ -35,6 +39,20 @@ function normalizeVariants(variants: unknown): { name: string; price: number }[]
   return cleaned.length > 0 ? cleaned : null;
 }
 
+async function validateImageSize(fileId?: string | null): Promise<boolean> {
+  if (!fileId) return true;
+  try {
+    const details = await imagekit.getFileDetails(fileId);
+    if (details.size > MAX_IMAGE_SIZE_BYTES) {
+      await imagekit.deleteFile(fileId).catch(() => {});
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 // 1. Tambah Produk Baru
 export async function POST(req: Request) {
   try {
@@ -55,8 +73,18 @@ export async function POST(req: Request) {
     } = await req.json();
 
     if (!name || price === undefined || Number(price) < 0) {
+      if (imageFileId) {
+        await imagekit.deleteFile(imageFileId).catch(() => {});
+      }
       return NextResponse.json(
         { error: 'Nama produk dan harga valid wajib diisi' },
+        { status: 400 }
+      );
+    }
+
+    if (imageFileId && !(await validateImageSize(imageFileId))) {
+      return NextResponse.json(
+        { error: `Ukuran foto produk melebihi batas maksimal ${MAX_IMAGE_SIZE_MB} MB.` },
         { status: 400 }
       );
     }
@@ -68,6 +96,9 @@ export async function POST(req: Request) {
     );
     const store = storeRows[0];
     if (!store) {
+      if (imageFileId) {
+        await imagekit.deleteFile(imageFileId).catch(() => {});
+      }
       return NextResponse.json({ error: 'Toko tidak ditemukan' }, { status: 404 });
     }
 
@@ -176,6 +207,28 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Data produk tidak lengkap' }, { status: 400 });
     }
 
+    const [existingRows] = await db.execute<RowDataPacket[]>(
+      `SELECT image_file_id FROM products WHERE id = ? AND store_id = ? LIMIT 1`,
+      [id, session.storeId]
+    );
+    const existing = existingRows[0];
+    if (!existing) {
+      if (imageFileId) {
+        await imagekit.deleteFile(imageFileId).catch(() => {});
+      }
+      return NextResponse.json({ error: 'Produk tidak ditemukan' }, { status: 404 });
+    }
+
+    const isNewUploadedImage =
+      Boolean(imageFileId) && imageFileId !== existing.image_file_id;
+
+    if (isNewUploadedImage && !(await validateImageSize(imageFileId))) {
+      return NextResponse.json(
+        { error: `Ukuran foto produk melebihi batas maksimal ${MAX_IMAGE_SIZE_MB} MB.` },
+        { status: 400 }
+      );
+    }
+
     // Cek status PRO untuk fitur varian saat edit
     const [storeRows] = await db.execute<RowDataPacket[]>(
       `SELECT plan_type, plan_expires_at FROM stores WHERE id = ? LIMIT 1`,
@@ -189,19 +242,13 @@ export async function PUT(req: Request) {
 
     const cleanVariants = normalizeVariants(variants);
     if (cleanVariants && !isProActive) {
+      if (isNewUploadedImage && imageFileId) {
+        await imagekit.deleteFile(imageFileId).catch(() => {});
+      }
       return NextResponse.json(
         { error: 'Fitur Varian Produk hanya tersedia untuk paket Merchant PRO.' },
         { status: 403 }
       );
-    }
-
-    const [existingRows] = await db.execute<RowDataPacket[]>(
-      `SELECT image_file_id FROM products WHERE id = ? AND store_id = ? LIMIT 1`,
-      [id, session.storeId]
-    );
-    const existing = existingRows[0];
-    if (!existing) {
-      return NextResponse.json({ error: 'Produk tidak ditemukan' }, { status: 404 });
     }
 
     const parsedCategoryId = categoryId ? Number(categoryId) : null;
