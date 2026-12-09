@@ -15,7 +15,7 @@ export default async function HomePage() {
       <LandingNavbar isLoggedIn={isLoggedIn} />
       <HeroSection isLoggedIn={isLoggedIn} />
       <HowItWorksSection />
-      <FeaturesSection />
+      <FeaturesSection isLoggedIn={isLoggedIn} />
       <PricingSection isLoggedIn={isLoggedIn} />
       <LandingFooter />
     </div>
