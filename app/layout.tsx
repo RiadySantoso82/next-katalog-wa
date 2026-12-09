@@ -7,6 +7,14 @@ const inter = Inter({ subsets: ['latin'] });
 export const metadata: Metadata = {
   title: 'KatalogWA — Katalog Digital & Order WhatsApp UMKM',
   description: 'Buat katalog produk online dan terima pesanan langsung ke WhatsApp.',
+  icons: {
+    icon: [
+      { url: '/icon-64.webp', sizes: '64x64', type: 'image/webp' },
+      { url: '/icon-128.webp', sizes: '128x128', type: 'image/webp' },
+    ],
+    shortcut: '/icon-64.webp',
+    apple: '/icon-128.webp',
+  },
 };
 
 export default function RootLayout({
