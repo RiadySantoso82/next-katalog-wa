@@ -4,9 +4,13 @@ import './globals.css';
 
 const inter = Inter({ subsets: ['latin'] });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://katalog-wa.my.id';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
   title: 'KatalogWA — Katalog Digital & Order WhatsApp UMKM',
-  description: 'Buat katalog produk online dan terima pesanan langsung ke WhatsApp.',
+  description:
+    'Buat katalog produk online gratis dalam 1 menit dan terima pesanan pelanggan langsung masuk ke WhatsApp Anda tanpa potongan komisi.',
   icons: {
     icon: [
       { url: '/icon-64.webp', sizes: '64x64', type: 'image/webp' },
@@ -14,6 +18,30 @@ export const metadata: Metadata = {
     ],
     shortcut: '/icon-64.webp',
     apple: '/icon-128.webp',
+  },
+  openGraph: {
+    title: 'KatalogWA — Katalog Digital & Order WhatsApp UMKM',
+    description:
+      'Buat katalog produk online gratis dalam 1 menit dan terima pesanan pelanggan langsung masuk ke WhatsApp Anda tanpa potongan komisi.',
+    url: appUrl,
+    siteName: 'KatalogWA',
+    locale: 'id_ID',
+    type: 'website',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 1200,
+        alt: 'KatalogWA — Katalog Digital & Order WhatsApp UMKM',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'KatalogWA — Katalog Digital & Order WhatsApp UMKM',
+    description:
+      'Buat katalog produk online gratis dalam 1 menit dan terima pesanan pelanggan langsung masuk ke WhatsApp Anda tanpa potongan komisi.',
+    images: ['/og-image.png'],
   },
 };
 
