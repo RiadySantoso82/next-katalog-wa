@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { sendProSubscriptionReceiptEmail } from '@/lib/email';
 import { RowDataPacket } from 'mysql2';
 
 export async function POST(req: Request) {
@@ -30,11 +31,16 @@ export async function POST(req: Request) {
       );
     }
 
-    // Cari data transaksi berdasarkan merchant_order_id
+    // Cari data transaksi beserta info toko & pemilik akun untuk kebutuhan nota email
     const [txRows] = await db.execute<RowDataPacket[]>(
-      `SELECT id, store_id, plan_duration_days, status 
-       FROM subscription_transactions 
-       WHERE merchant_order_id = ? LIMIT 1`,
+      `SELECT 
+         t.id, t.store_id, t.merchant_order_id, t.plan_duration_days, t.amount, t.status,
+         s.name AS store_name,
+         u.name AS user_name, u.email AS user_email
+       FROM subscription_transactions t
+       JOIN stores s ON s.id = t.store_id
+       JOIN users u ON u.id = s.user_id
+       WHERE t.merchant_order_id = ? LIMIT 1`,
       [referenceId]
     );
 
@@ -50,7 +56,7 @@ export async function POST(req: Request) {
     const isPaid = status === 'berhasil' || statusCode === '1';
 
     if (isPaid) {
-      // Idempotency: cegah penambahan durasi ganda jika iPaymu mengirim webhook lebih dari sekali
+      // Idempotency: cegah penambahan durasi ganda & email ganda jika iPaymu mengirim webhook lebih dari sekali
       if (transaction.status !== 'PAID') {
         const durationDays = Number(transaction.plan_duration_days) || 30;
 
@@ -72,6 +78,26 @@ export async function POST(req: Request) {
            WHERE id = ?`,
           [durationDays, transaction.store_id]
         );
+
+        // Ambil tanggal plan_expires_at terbaru hasil perhitungan SQL untuk dicantumkan di email
+        const [storeRows] = await db.execute<RowDataPacket[]>(
+          'SELECT plan_expires_at FROM stores WHERE id = ? LIMIT 1',
+          [transaction.store_id]
+        );
+        const updatedExpiresAt = storeRows[0]?.plan_expires_at;
+
+        // Kirim struk / nota digital ke inbox merchant (aman dari kegagalan jaringan/kuota Resend)
+        if (transaction.user_email && updatedExpiresAt) {
+          await sendProSubscriptionReceiptEmail({
+            to: transaction.user_email,
+            userName: transaction.user_name,
+            storeName: transaction.store_name,
+            merchantOrderId: transaction.merchant_order_id,
+            amount: Number(transaction.amount) || 49000,
+            durationDays,
+            planExpiresAt: updatedExpiresAt,
+          });
+        }
       }
 
       return NextResponse.json({
