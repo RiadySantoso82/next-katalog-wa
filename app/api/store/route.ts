@@ -3,6 +3,10 @@ import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { RowDataPacket } from 'mysql2';
 
+const parsedMaxQrisMb = Number(process.env.NEXT_PUBLIC_MAX_QRIS_IMAGE_MB);
+const MAX_QRIS_SIZE_MB = parsedMaxQrisMb > 0 ? parsedMaxQrisMb : 3;
+const MAX_QRIS_SIZE_BYTES = MAX_QRIS_SIZE_MB * 1024 * 1024;
+
 async function deleteImageKitFile(fileId: string) {
   const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
   if (!privateKey || !fileId) return;
@@ -12,6 +16,32 @@ async function deleteImageKitFile(fileId: string) {
     method: 'DELETE',
     headers: { Authorization: `Basic ${authHeader}` },
   }).catch(() => {});
+}
+
+async function validateImageKitFileSize(
+  fileId: string,
+  maxBytes: number
+): Promise<boolean> {
+  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  if (!privateKey || !fileId) return true;
+
+  try {
+    const authHeader = Buffer.from(`${privateKey}:`).toString('base64');
+    const res = await fetch(`https://api.imagekit.io/v1/files/${fileId}/details`, {
+      headers: { Authorization: `Basic ${authHeader}` },
+    });
+
+    if (!res.ok) return true;
+    const details = await res.json();
+
+    if (typeof details.size === 'number' && details.size > maxBytes) {
+      await deleteImageKitFile(fileId);
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 // PATCH: Toggle cepat status Buka / Tutup Toko
@@ -65,6 +95,16 @@ export async function PUT(req: NextRequest) {
     if (!name?.trim() || !whatsappNumber?.trim()) {
       return NextResponse.json(
         { error: 'Nama toko dan nomor WhatsApp wajib diisi' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      qrisFileId &&
+      !(await validateImageKitFileSize(String(qrisFileId), MAX_QRIS_SIZE_BYTES))
+    ) {
+      return NextResponse.json(
+        { error: `Ukuran gambar QRIS maksimal ${MAX_QRIS_SIZE_MB}MB` },
         { status: 400 }
       );
     }

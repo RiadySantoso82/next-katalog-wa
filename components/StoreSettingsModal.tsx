@@ -14,6 +14,11 @@ import {
   Phone,
 } from 'lucide-react';
 
+const MAX_LOGO_SIZE_MB = 3;
+
+const parsedMaxQrisMb = Number(process.env.NEXT_PUBLIC_MAX_QRIS_IMAGE_MB);
+const MAX_QRIS_SIZE_MB = parsedMaxQrisMb > 0 ? parsedMaxQrisMb : 3;
+
 export interface StoreSettingsData {
   id: number;
   name: string;
@@ -79,9 +84,13 @@ function StoreSettingsDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  async function uploadToImageKit(file: File, folder: string) {
-    if (file.size > 3 * 1024 * 1024) {
-      throw new Error('Ukuran gambar maksimal 3MB');
+  async function uploadToImageKit(file: File, folder: string, maxSizeMb: number) {
+    if (!file.type.startsWith('image/')) {
+      throw new Error('File harus berupa gambar (JPG, PNG, atau WebP)');
+    }
+
+    if (file.size > maxSizeMb * 1024 * 1024) {
+      throw new Error(`Ukuran gambar maksimal ${maxSizeMb}MB`);
     }
 
     const authRes = await fetch('/api/imagekit/auth');
@@ -130,7 +139,7 @@ function StoreSettingsDialog({
     setUploadingLogo(true);
     setError('');
     try {
-      const uploaded = await uploadToImageKit(file, '/katalogwa/logos');
+      const uploaded = await uploadToImageKit(file, '/katalogwa/logos', MAX_LOGO_SIZE_MB);
       setLogoUrl(uploaded.url);
       setLogoFileId(uploaded.fileId);
     } catch (err: unknown) {
@@ -148,7 +157,7 @@ function StoreSettingsDialog({
     setUploadingQris(true);
     setError('');
     try {
-      const uploaded = await uploadToImageKit(file, '/katalogwa/qris');
+      const uploaded = await uploadToImageKit(file, '/katalogwa/qris', MAX_QRIS_SIZE_MB);
       setQrisUrl(uploaded.url);
       setQrisFileId(uploaded.fileId);
       setRemoveQris(false);
@@ -236,7 +245,7 @@ function StoreSettingsDialog({
             </div>
             <div>
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                Pengaturan Profil & Pembayaran
+                Pengaturan Profil &amp; Pembayaran
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Atur identitas katalog, QRIS, dan rekening toko
@@ -279,7 +288,7 @@ function StoreSettingsDialog({
                 Logo Toko
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                Format JPG/PNG/WebP, maks. 3MB
+                Format JPG/PNG/WebP, maks. {MAX_LOGO_SIZE_MB}MB
               </p>
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition">
                 {uploadingLogo ? (
@@ -412,7 +421,7 @@ function StoreSettingsDialog({
                     Gambar QRIS Toko
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                    Upload foto/screenshot kode QRIS toko Anda (maks. 3MB).
+                    Upload foto/screenshot kode QRIS toko Anda (maks. {MAX_QRIS_SIZE_MB}MB).
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2">
