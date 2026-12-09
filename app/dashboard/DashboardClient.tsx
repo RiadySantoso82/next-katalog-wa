@@ -29,6 +29,7 @@ export default function DashboardClient({
   const [isStatusConfirmOpen, setIsStatusConfirmOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
 
   const publicCatalogUrl = `${appUrl}/s/${store.slug}`;
   const targetIsOpen = store.isOpen !== 1;
@@ -80,6 +81,9 @@ export default function DashboardClient({
     const res = await fetch(`/api/products?id=${productId}`, { method: 'DELETE' });
     if (res.ok) {
       setProducts((prev) => prev.filter((p) => p.id !== productId));
+      if (editingProduct?.id === productId) {
+        setEditingProduct(null);
+      }
     }
   }
 
@@ -137,14 +141,24 @@ export default function DashboardClient({
           <AddProductForm
             storeId={store.id}
             isPro={store.planType === 'PRO'}
-            onProductAdded={(newProduct) =>
-              setProducts((prev) => [newProduct, ...prev])
-            }
+            editingProduct={editingProduct}
+            onCancelEdit={() => setEditingProduct(null)}
+            onProductSaved={(savedProduct, isEdit) => {
+              if (isEdit) {
+                setProducts((prev) =>
+                  prev.map((p) => (p.id === savedProduct.id ? savedProduct : p))
+                );
+              } else {
+                setProducts((prev) => [savedProduct, ...prev]);
+              }
+            }}
           />
 
           <ProductList
             products={products}
+            editingProductId={editingProduct?.id ?? null}
             onToggleStock={handleToggleStock}
+            onEditProduct={(product) => setEditingProduct(product)}
             onDeleteProduct={handleDeleteProduct}
           />
         </div>
