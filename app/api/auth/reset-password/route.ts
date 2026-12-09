@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { query } from '@/lib/db';
+import { db } from '@/lib/db';
+import { RowDataPacket } from 'mysql2';
 
 export async function POST(req: Request) {
   try {
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-    const records = await query<{ id: number; user_id: number; expires_at: string }[]>(
+    const [records] = await db.execute<RowDataPacket[]>(
       'SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = ? LIMIT 1',
       [tokenHash]
     );
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     const expiresTime = new Date(resetRecord.expires_at + 'Z').getTime();
 
     if (Date.now() > expiresTime) {
-      await query('DELETE FROM password_resets WHERE id = ?', [resetRecord.id]);
+      await db.execute('DELETE FROM password_resets WHERE id = ?', [resetRecord.id]);
       return NextResponse.json(
         { error: 'Tautan reset password sudah kedaluwarsa. Silakan ajukan ulang.' },
         { status: 400 }
@@ -50,13 +51,13 @@ export async function POST(req: Request) {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    await query('UPDATE users SET password_hash = ? WHERE id = ?', [
+    await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
       passwordHash,
       resetRecord.user_id,
     ]);
 
     // Hapus semua token reset milik user ini
-    await query('DELETE FROM password_resets WHERE user_id = ?', [resetRecord.user_id]);
+    await db.execute('DELETE FROM password_resets WHERE user_id = ?', [resetRecord.user_id]);
 
     return NextResponse.json({
       message: 'Password berhasil diperbarui. Silakan login menggunakan password baru Anda.',

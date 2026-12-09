@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { query } from '@/lib/db';
+import { db } from '@/lib/db';
 import { sendPasswordResetEmail } from '@/lib/email';
+import { RowDataPacket } from 'mysql2';
 
 export async function POST(req: Request) {
   try {
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     // Cek apakah user terdaftar
-    const users = await query<{ id: number; name: string; email: string }[]>(
+    const [users] = await db.execute<RowDataPacket[]>(
       'SELECT id, name, email FROM users WHERE email = ? LIMIT 1',
       [email]
     );
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
     const user = users[0];
 
     // Hapus token lama milik user ini agar tidak menumpuk
-    await query('DELETE FROM password_resets WHERE user_id = ?', [user.id]);
+    await db.execute('DELETE FROM password_resets WHERE user_id = ?', [user.id]);
 
     // Generate token acak & simpan hash-nya
     const rawToken = crypto.randomBytes(32).toString('hex');
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
       .slice(0, 19)
       .replace('T', ' ');
 
-    await query(
+    await db.execute(
       'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
       [user.id, tokenHash, expiresAt]
     );
