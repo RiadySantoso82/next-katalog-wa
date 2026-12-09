@@ -17,7 +17,22 @@ export async function POST(req: Request) {
     );
 
     const user = rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user) {
+      return NextResponse.json({ error: 'Email atau password salah' }, { status: 401 });
+    }
+
+    if (!user.password_hash) {
+      return NextResponse.json(
+        {
+          error:
+            'Akun ini terdaftar menggunakan Google. Silakan klik tombol "Masuk dengan Google" di atas.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
       return NextResponse.json({ error: 'Email atau password salah' }, { status: 401 });
     }
 

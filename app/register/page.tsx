@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Store, Loader2, AlertCircle } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -80,6 +81,20 @@ export default function RegisterPage() {
             <span>{error}</span>
           </div>
         )}
+
+        {/* Tombol Daftar Cepat dengan Google */}
+        <GoogleAuthButton label="Daftar Cepat dengan Google" />
+
+        <div className="relative my-5">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-white dark:bg-slate-900 px-3 text-slate-400">
+              atau isi manual
+            </span>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

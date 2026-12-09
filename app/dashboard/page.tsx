@@ -36,7 +36,7 @@ export default async function DashboardPage() {
     id: Number(store.id),
     name: String(store.name),
     slug: String(store.slug),
-    whatsappNumber: String(store.whatsapp_number),
+    whatsappNumber: store.whatsapp_number ? String(store.whatsapp_number) : '',
     description: store.description ? String(store.description) : '',
     address: store.address ? String(store.address) : '',
     openingHours: store.opening_hours ? String(store.opening_hours) : '',
