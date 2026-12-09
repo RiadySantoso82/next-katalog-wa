@@ -1,3 +1,7 @@
+Berikut adalah pembaruan dokumentasi & rekap proyek **KatalogWA** yang sudah mencakup perbaikan tata letak form produk, fitur edit produk terpadu, dan pengamanan aset foto pada endpoint produk.
+
+---
+
 # Dokumentasi & Rekap Terbaru Proyek: **KatalogWA**
 
 ## 1. Ringkasan Proyek & Stack Teknologi
@@ -10,7 +14,7 @@
 
 * **Framework & Runtime:** Next.js 16+ (App Router, TypeScript, proteksi rute via `proxy.ts`).
 * **Database:** TiDB Cloud Serverless menggunakan driver `@tidbcloud/serverless` (protokol HTTPS port 443 dengan adapter kompatibel `mysql2` + dukungan transaksi).
-* **Media & Aset:** ImageKit.io dengan upload langsung dari browser, penghapusan otomatis file lama saat logo/QRIS/produk diganti atau dihapus, serta pembersihan file jika kuota/validasi paket gagal.
+* **Media & Aset:** ImageKit.io dengan upload langsung dari browser, penghapusan otomatis file lama saat logo/QRIS/produk diganti atau dihapus, serta pembersihan file yatim (*orphan file cleanup*) jika kuota atau validasi paket gagal saat tambah maupun edit produk.
 * **Email Transaksional:** Resend SDK (`resend`) dengan subdomain khusus `notif.katalog-wa.my.id` (`FROM_EMAIL` dapat dikonfigurasi via `.env`) serta arsitektur template modular (`lib/email/*`).
 * **Payment Gateway & Pembayaran Transaksi:**
 * **Langganan Merchant PRO (Platform):** iPaymu v2 (QRIS & Virtual Account) dengan *reuse* sesi pembayaran aktif (< 23 jam), webhook otomatis (`POST /api/webhook/ipaymu`), dan pengiriman nota digital otomatis via Resend.
@@ -42,9 +46,14 @@
 
 ### C. Manajemen Produk & Monetisasi PRO
 
-* **CRUD Produk & Stok Instan:** Tambah/edit/hapus produk, upload foto produk, serta toggle status stok (*Tersedia / Habis*) satu klik.
+* **Form Produk Dual-Mode (Tambah & Edit Terpadu) & UI Presisi (`AddProductForm.tsx`):**
+* **Tata Letak Responsif & Sejajar:** Area unggah foto horizontal yang ringkas dilengkapi tombol **Ganti** dan **Hapus** pratinjau foto, input *Harga Jual* dan *Harga Coret* yang selalu sejajar horizontal, serta grid input varian yang rapi.
+* **Mode Edit Produk Langsung (`PUT /api/products`):** Tombol **Edit** pada setiap baris di `ProductList.tsx` mengisi form secara otomatis dengan data produk (nama, harga, harga coret, daftar varian, deskripsi, serta foto saat ini), menyorot item yang sedang diedit, menyediakan tombol **Batal**, dan otomatis membersihkan foto lama di ImageKit bila diganti atau dihapus.
+
+
+* **Toggle Stok Instan & Hapus Aman:** Ubah status *Tersedia / Habis* satu klik (`PATCH`) dan hapus produk beserta file gambarnya di ImageKit (`DELETE`), sekaligus membatalkan mode edit secara otomatis jika produk yang sedang diedit dihapus.
 * **Harga Coret (Diskon Otomatis):** Input harga normal (`compare_at_price`) yang otomatis menghitung persentase diskon dan menampilkan badge diskon (`-%`) di katalog publik.
-* **Varian Produk (Eksklusif Merchant PRO):** Penambahan opsi ukuran/rasa/level dengan harga berbeda per varian (disimpan sebagai JSON di TiDB dan divalidasi di server agar khusus akun PRO aktif).
+* **Varian Produk (Eksklusif Merchant PRO):** Penambahan opsi ukuran/rasa/level dengan harga berbeda per varian (disimpan sebagai JSON di TiDB dan divalidasi di server baik saat `POST` maupun `PUT` agar khusus akun PRO aktif).
 * **Watermark Branding Otomatis (FREE vs PRO):** Menampilkan badge *"Dibuat gratis dengan KatalogWA"* di footer katalog publik untuk paket FREE sebagai mesin akuisisi organik, dan otomatis hilang ketika berstatus PRO aktif.
 * **Langganan PRO Otomatis & Struk Digital via iPaymu + Resend:** Checkout pembayaran langganan 30 hari dengan aktivasi dan perpanjangan masa aktif otomatis melalui callback webhook, diikuti pengiriman bukti pembayaran & masa berlaku PRO ke inbox merchant secara idempoten.
 
@@ -79,12 +88,14 @@
 | `app/login/page.tsx` & `app/register/page.tsx` | Halaman masuk (dengan tautan *Lupa password?*) dan pendaftaran toko dengan dukungan Light/Dark Mode. |
 | `app/forgot-password/page.tsx` & `app/reset-password/page.tsx` | Halaman permintaan tautan reset password (dilengkapi countdown timer anti-spam) dan form penggantian password baru. |
 | `app/dashboard/page.tsx` | Server Component pemuat data toko (termasuk `qris_url` & `bank_info`) dan produk untuk dashboard merchant. |
-| `app/dashboard/DashboardClient.tsx` | Orkestrator utama dashboard merchant (dipecah menjadi `DashboardHeader.tsx`, `StoreOverviewCards.tsx`, `AddProductForm.tsx`, `ProductFormModal.tsx`, `ProductList.tsx`, dan `types.ts`). |
+| `app/dashboard/DashboardClient.tsx` | Orkestrator utama dashboard merchant yang mengelola state produk, mode edit produk (`editingProduct`), status toko, serta modal pengaturan & QR (`DashboardHeader.tsx`, `StoreOverviewCards.tsx`, `AddProductForm.tsx`, `ProductList.tsx`, dan `types.ts`). |
+| `app/dashboard/AddProductForm.tsx` | Form dual-mode (Tambah & Edit Produk) dengan upload/ganti/hapus foto, harga coret sejajar, dan pengelolaan varian PRO. |
+| `app/dashboard/ProductList.tsx` | Daftar produk merchant dengan indikator item yang sedang diedit, toggle stok instan, tombol edit, dan tombol hapus. |
 | `app/s/[slug]/page.tsx` | Server Component & SEO metadata dinamis untuk halaman katalog publik toko (termasuk status PRO, QRIS, dan info rekening). |
 | `app/s/[slug]/CatalogClient.tsx` | Orkestrator katalog publik (dipecah menjadi `CatalogHeader.tsx`, `ProductGrid.tsx`, `FloatingCartBar.tsx`, `CheckoutModal.tsx`, dan `types.ts`). |
 | `app/api/auth/*` | Endpoint `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, dan `POST /api/auth/reset-password`. |
 | `app/api/store/route.ts` | Endpoint `PATCH` (toggle status buka/tutup toko) dan `PUT` (update profil, logo, QRIS + hapus aset lama ImageKit, serta info rekening). |
-| `app/api/products/route.ts` | CRUD Produk (`POST`, `PUT`, `PATCH` stok, `DELETE` + hapus file ImageKit), harga coret, validasi varian PRO, dan kuota 10 produk FREE. |
+| `app/api/products/route.ts` | CRUD Produk (`POST`, `PUT` edit lengkap + hapus foto lama ImageKit, `PATCH` stok, `DELETE` + hapus file ImageKit), harga coret, validasi varian PRO, dan kuota 10 produk FREE. |
 | `app/api/categories/route.ts` | CRUD Kategori produk (`GET`, `POST`, `DELETE`). |
 | `app/api/imagekit/auth/route.ts` | Generator token otentikasi upload langsung dari browser ke ImageKit.io. |
 | `app/api/subscription/checkout/route.ts` | Pembuatan sesi checkout PRO ke iPaymu dengan pengecekan transaksi `PENDING` aktif (< 23 jam). |
