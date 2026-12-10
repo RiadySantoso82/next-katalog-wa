@@ -1,111 +1,129 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { createDuitkuPayment } from '@/lib/duitku';
 import { RowDataPacket } from 'mysql2';
 
-async function deleteImageKitFile(fileId: string) {
-  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
-  if (!privateKey || !fileId) return;
+const PRO_PRICE = 49000;
+const PRO_DURATION_DAYS = 30;
 
-  const authHeader = Buffer.from(`${privateKey}:`).toString('base64');
-  await fetch(`https://api.imagekit.io/v1/files/${fileId}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Basic ${authHeader}` },
-  }).catch(() => {});
-}
-
-// PATCH: Toggle cepat status Buka / Tutup Toko
-export async function PATCH(req: NextRequest) {
+export async function POST() {
   try {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { isOpen } = await req.json();
-    const statusValue = isOpen ? 1 : 0;
+    const appUrl = (
+      process.env.NEXT_PUBLIC_APP_URL || 'https://katalog-wa.my.id'
+    ).replace(/\/$/, '');
 
-    await db.execute(
-      `UPDATE stores SET is_open = ? WHERE id = ? AND user_id = ?`,
-      [statusValue, session.storeId, session.userId]
-    );
-
-    return NextResponse.json({ success: true, isOpen: statusValue });
-  } catch (error) {
-    console.error('PATCH /api/store error:', error);
-    return NextResponse.json({ error: 'Gagal mengubah status toko' }, { status: 500 });
-  }
-}
-
-// PUT: Update Profil Toko (Nama, WA, Deskripsi, Alamat, Jam Operasional, Logo)
-export async function PUT(req: NextRequest) {
-  try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const {
-      name,
-      whatsappNumber,
-      description,
-      address,
-      openingHours,
-      logoUrl,
-      logoFileId,
-    } = body;
-
-    if (!name?.trim() || !whatsappNumber?.trim()) {
-      return NextResponse.json(
-        { error: 'Nama toko dan nomor WhatsApp wajib diisi' },
-        { status: 400 }
-      );
-    }
-
-    // Normalisasi nomor WA ke format 628xxx
-    let cleanWa = String(whatsappNumber).replace(/\D/g, '');
-    if (cleanWa.startsWith('0')) {
-      cleanWa = '62' + cleanWa.slice(1);
-    }
-
-    // Cek logo lama untuk dihapus dari ImageKit jika ada pergantian
-    const [rows] = await db.execute<RowDataPacket[]>(
-      `SELECT logo_file_id FROM stores WHERE id = ? AND user_id = ? LIMIT 1`,
+    // 1. Ambil data toko & pemilik akun
+    const [storeRows] = await db.execute<RowDataPacket[]>(
+      `SELECT 
+         s.id, 
+         s.name, 
+         s.whatsapp_number, 
+         u.name AS user_name, 
+         u.email AS user_email
+       FROM stores s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.id = ? AND s.user_id = ? 
+       LIMIT 1`,
       [session.storeId, session.userId]
     );
 
-    const oldFileId = rows[0]?.logo_file_id;
-    if (oldFileId && logoFileId && oldFileId !== logoFileId) {
-      await deleteImageKitFile(String(oldFileId));
+    const store = storeRows[0];
+    if (!store) {
+      return NextResponse.json(
+        { error: 'Toko tidak ditemukan' },
+        { status: 404 }
+      );
     }
 
+    // 2. Cek apakah masih ada sesi transaksi PENDING yang belum expired (< 23 jam)
+    const [pendingRows] = await db.execute<RowDataPacket[]>(
+      `SELECT payment_url, merchant_order_id 
+       FROM subscription_transactions 
+       WHERE store_id = ? 
+         AND status = 'PENDING' 
+         AND amount = ?
+         AND created_at > DATE_SUB(NOW(), INTERVAL 23 HOUR)
+       ORDER BY id DESC 
+       LIMIT 1`,
+      [store.id, PRO_PRICE]
+    );
+
+    if (pendingRows[0]?.payment_url) {
+      return NextResponse.json({
+        success: true,
+        paymentUrl: pendingRows[0].payment_url,
+        url: pendingRows[0].payment_url,
+        merchantOrderId: pendingRows[0].merchant_order_id,
+      });
+    }
+
+    // 3. Tandai transaksi PENDING lama (> 23 jam) sebagai EXPIRED agar rapi
     await db.execute(
-      `UPDATE stores 
-       SET name = ?, 
-           whatsapp_number = ?, 
-           description = ?, 
-           address = ?, 
-           opening_hours = ?, 
-           logo_url = COALESCE(?, logo_url), 
-           logo_file_id = COALESCE(?, logo_file_id)
-       WHERE id = ? AND user_id = ?`,
+      `UPDATE subscription_transactions 
+       SET status = 'EXPIRED' 
+       WHERE store_id = ? 
+         AND status = 'PENDING' 
+         AND created_at <= DATE_SUB(NOW(), INTERVAL 23 HOUR)`,
+      [store.id]
+    );
+
+    // 4. Generate Merchant Order ID unik (maksimal 50 karakter sesuai aturan Duitku)
+    const merchantOrderId = `PRO-${store.id}-${Date.now()}`;
+
+    // Pastikan nomor telepon bersih (hanya angka) dan memiliki fallback valid
+    const cleanPhone = String(store.whatsapp_number || '').replace(/\D/g, '');
+    const buyerPhone = cleanPhone.length >= 9 ? cleanPhone : '081234567890';
+
+    // 5. Buat sesi invoice ke server Duitku POP
+    const duitkuSession = await createDuitkuPayment({
+      merchantOrderId,
+      productName: `Paket Merchant PRO (${PRO_DURATION_DAYS} Hari) - ${store.name}`,
+      amount: PRO_PRICE,
+      buyerName: (store.user_name || store.name || 'Merchant KatalogWA').trim(),
+      buyerPhone,
+      buyerEmail: store.user_email,
+      returnUrl: `${appUrl}/dashboard?payment=return`,
+      callbackUrl: `${appUrl}/api/webhook/duitku`,
+      expiryPeriodMinutes: 1440, // Berlaku 24 jam
+    });
+
+    // 6. Simpan transaksi ke TiDB Cloud
+    await db.execute(
+      `INSERT INTO subscription_transactions 
+       (store_id, merchant_order_id, gateway_reference, payment_url, plan_duration_days, amount, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'PENDING')`,
       [
-        name.trim(),
-        cleanWa,
-        description?.trim() || null,
-        address?.trim() || null,
-        openingHours?.trim() || null,
-        logoUrl ?? null,
-        logoFileId ?? null,
-        session.storeId,
-        session.userId,
+        store.id,
+        merchantOrderId,
+        duitkuSession.reference,
+        duitkuSession.paymentUrl,
+        PRO_DURATION_DAYS,
+        PRO_PRICE,
       ]
     );
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      paymentUrl: duitkuSession.paymentUrl,
+      url: duitkuSession.paymentUrl,
+      merchantOrderId,
+    });
   } catch (error) {
-    console.error('PUT /api/store error:', error);
-    return NextResponse.json({ error: 'Gagal menyimpan pengaturan toko' }, { status: 500 });
+    console.error('POST /api/subscription/checkout error:', error);
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Gagal membuat sesi pembayaran Duitku',
+      },
+      { status: 500 }
+    );
   }
 }
