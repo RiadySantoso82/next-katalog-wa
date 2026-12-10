@@ -5,20 +5,20 @@
 * **Nama Platform:** **KatalogWA** — Platform Katalog Digital & Order WhatsApp berbasis SaaS untuk UMKM.
 * **Model Bisnis (Freemium):**
 * **Paket Starter Gratis (Rp 0):** Maksimal 10 produk aktif, link katalog & QR Code siap cetak, checkout WhatsApp (Delivery/Pickup), harga coret, kontrol status buka/tutup toko, upload QRIS & info rekening toko, serta menampilkan badge watermark branding KatalogWA.
-* **Paket Merchant PRO (Rp 49.000/bulan):** Upload produk tanpa batas (*unlimited*), varian produk multi-harga (ukuran/rasa/level), bebas watermark branding (*white-label* penuh), serta aktivasi otomatis via iPaymu dengan bukti pembayaran digital ke email.
+* **Paket Merchant PRO (Rp 49.000/bulan):** Upload produk tanpa batas (*unlimited*), varian produk multi-harga (ukuran/rasa/level), bebas watermark branding (*white-label* penuh), serta aktivasi otomatis via **Duitku POP** dengan bukti pembayaran digital ke email.
 
 
-* **Framework & Runtime:** Next.js 16+ (App Router, TypeScript, proteksi rute via `proxy.ts`).
+* **Framework & Runtime:** Next.js 16+ / React 19 (App Router, TypeScript, proteksi rute via `proxy.ts`).
 * **Database:** TiDB Cloud Serverless menggunakan driver `@tidbcloud/serverless` (protokol HTTPS port 443 dengan adapter kompatibel `mysql2` + dukungan transaksi).
 * **Autentikasi:** Custom JWT Session (`jose` via cookie `katalog_session`) yang mendukung login/registrasi email-password serta **Google OAuth 2.0** (`GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET`).
 * **Media & Aset:** ImageKit.io dengan upload langsung dari browser, pembatasan ukuran file foto produk dan QRIS yang fleksibel via `.env` (divalidasi di client maupun server), penghapusan otomatis file lama saat logo/QRIS/produk diganti atau dihapus, serta pembersihan file yatim (*orphan file cleanup*).
 * **Email Transaksional:** Resend SDK (`resend`) dengan subdomain khusus `notif.katalog-wa.my.id` (`FROM_EMAIL` dapat dikonfigurasi via `.env`) serta arsitektur template modular (`lib/email/*`).
 * **Payment Gateway & Pembayaran Transaksi:**
-* **Langganan Merchant PRO (Platform):** iPaymu v2 (QRIS & Virtual Account) dengan *reuse* sesi pembayaran aktif (< 23 jam), webhook otomatis (`POST /api/webhook/ipaymu`), dan pengiriman nota digital otomatis via Resend.
+* **Langganan Merchant PRO (Platform):** **Duitku POP (`createInvoice`)** dengan tampilan **modal pop-up overlay langsung di atas halaman dashboard** (tanpa meninggalkan domain aplikasi), *reuse* sesi pembayaran aktif (< 23 jam), pembersihan otomatis sesi kedaluwarsa (> 23 jam), webhook otomatis (`POST /api/webhook/duitku`) bervalidasi signature MD5, dan pengiriman nota digital otomatis via Resend.
 * **Pembayaran Pelanggan ke Merchant (Plan B — Direct Merchant):** Merchant mengunggah gambar QRIS pribadi/toko dan info rekening bank di pengaturan toko. Pembayaran langsung masuk ke rekening merchant tanpa melalui penampungan dana platform (0% potongan komisi).
 
 
-* **UI, Tema & Branding:** Tailwind CSS v4 dengan dukungan penuh Light Mode & Dark Mode (`ThemeToggle` tersinkronisasi `localStorage`), favicon multi-resolusi `.webp` (`64x64` & `128x128`), Open Graph (`og:image` statis di `<head>` untuk pratinjau link WhatsApp), serta generator QR Code toko (`qrcode`).
+* **UI, Tema & Branding:** Tailwind CSS v4 dengan dukungan penuh Light Mode & Dark Mode (`ThemeToggle` & `ThemeInit` tersinkronisasi `localStorage` tanpa error hydration React 19), favicon multi-resolusi `.webp` (`64x64` & `128x128`), Open Graph (`og:image` statis di `<head>` untuk pratinjau link WhatsApp), serta generator QR Code toko (`qrcode`).
 
 ---
 
@@ -34,7 +34,8 @@
 
 * **Branding Browser & Pratinjau Tautan Sosial:**
 * Favicon ringan berformat WebP (`public/icon-64.webp` dan `public/icon-128.webp`) terdaftar di `metadata.icons`.
-* Meta tag Open Graph (`og:title`, `og:description`, `og:image`, `og:image:secure_url`) ditempatkan eksplisit di `<head>` pada `app/layout.tsx` dengan aset `public/og-image.png` (< 300 KB) agar pratinjau link muncul lengkap saat dibagikan di WhatsApp.
+* Metadata Open Graph (`og:title`, `og:description`, `og:image`) dan Twitter Card pada `app/layout.tsx` dengan aset `public/og-image.png` agar pratinjau link muncul lengkap saat dibagikan di WhatsApp.
+* Inisialisasi tema Light/Dark Mode melalui komponen Client `components/ThemeInit.tsx` yang kompatibel penuh dengan React 19 / Next.js 16+.
 
 
 
@@ -71,7 +72,11 @@
 * **Harga Coret (Diskon Otomatis):** Input harga normal (`compare_at_price`) yang otomatis menghitung persentase diskon dan menampilkan badge diskon (`-%`) di katalog publik.
 * **Varian Produk (Eksklusif Merchant PRO):** Penambahan opsi ukuran/rasa/level dengan harga berbeda per varian (disimpan sebagai JSON di TiDB dan divalidasi di server baik saat `POST` maupun `PUT` agar khusus akun PRO aktif).
 * **Watermark Branding Otomatis (FREE vs PRO):** Menampilkan badge *"Dibuat gratis dengan KatalogWA"* di footer katalog publik untuk paket FREE sebagai mesin akuisisi organik, dan otomatis hilang ketika berstatus PRO aktif.
-* **Langganan PRO Otomatis & Struk Digital via iPaymu + Resend:** Checkout pembayaran langganan 30 hari dengan aktivasi dan perpanjangan masa aktif otomatis melalui callback webhook, diikuti pengiriman bukti pembayaran & masa berlaku PRO ke inbox merchant secara idempoten.
+* **Langganan PRO Overlay Pop-Up & Struk Digital via Duitku POP + Resend:**
+* Checkout pembayaran langganan 30 hari yang muncul sebagai **modal pop-up overlay langsung di atas dashboard** menggunakan Duitku POP JavaScript SDK (`window.checkout.process`), dengan fallback redirect otomatis jika diblokir browser.
+* Aktivasi dan perpanjangan masa aktif PRO otomatis melalui callback webhook (`/api/webhook/duitku`) dengan verifikasi signature MD5 dan kecocokan nominal, diikuti pengiriman bukti pembayaran & masa berlaku PRO ke inbox merchant secara idempoten.
+
+
 
 ### D. Katalog Publik & Checkout WhatsApp (`/s/[slug]`)
 
@@ -94,21 +99,24 @@
 | `lib/db.ts` | Koneksi HTTPS ke TiDB Cloud Serverless beserta normalisasi hasil query dan transaksi. |
 | `lib/auth.ts` | Pembuatan dan pembacaan sesi JWT pengguna (`getSession()`). |
 | `lib/site-info.ts` | Konfigurasi identitas usaha, kontak dukungan, dan jam operasional yang dibaca dari `.env`. |
-| `lib/ipaymu.ts` | Integrasi signature & pembuatan sesi pembayaran iPaymu v2 untuk langganan PRO. |
+| `lib/duitku.ts` | Integrasi signature SHA-256, pembuatan invoice Duitku POP (`createDuitkuPayment`), verifikasi signature callback MD5 (`verifyDuitkuCallbackSignature`), dan pengecekan status transaksi (`checkDuitkuTransaction`). |
 | `lib/email/*` | Modul email transaksional Resend (`client.ts`, `layout.ts`, `templates/password-reset.ts`, `templates/pro-receipt.ts`, dan barrel `index.ts`). |
 | `public/icon-64.webp`, `icon-128.webp`, `og-image.png` | Aset favicon WebP multi-ukuran dan banner pratinjau tautan Open Graph WhatsApp. |
 | `components/ThemeToggle.tsx` | Pengalih tema Light / Dark Mode tersinkronisasi dengan `localStorage`. |
+| `components/ThemeInit.tsx` | Komponen Client inisialisasi awal tema Light / Dark Mode tanpa tag `<script>` mentah (kompatibel React 19). |
 | `components/StoreQrModal.tsx` | Modal generator & unduh PNG QR Code katalog toko. |
 | `components/StoreSettingsModal.tsx` | Modal pengaturan profil toko, logo, jam operasional, alamat, upload QRIS toko (dengan batas ukuran dari `.env`), dan info rekening transfer. |
 | `components/ConfirmStoreStatusModal.tsx` | Dialog konfirmasi sebelum membuka atau menutup toko sementara. |
 | `components/landing/*` | Komponen modular halaman depan (`LandingNavbar.tsx`, `HeroSection.tsx`, `HowItWorksSection.tsx`, `FeaturesSection.tsx`, `PricingSection.tsx`, `LandingFooter.tsx`, `LegalPageLayout.tsx`). |
-| `app/layout.tsx` | Root layout dengan tema instan tanpa kedip, favicon `.webp`, dan meta tag Open Graph statis di `<head>`. |
+| `app/layout.tsx` | Root layout dengan `ThemeInit`, favicon `.webp`, dan metadata Open Graph & Twitter Card. |
 | `app/page.tsx` | Orkestrator Server Component landing page konversi. |
 | `app/syarat-ketentuan`, `kebijakan-refund`, `faq`, `kontak` | Halaman informasi resmi & kepatuhan verifikasi payment gateway. |
 | `app/login/page.tsx` & `app/register/page.tsx` | Halaman masuk & pendaftaran toko (mendukung form email/password maupun tombol **Masuk/Daftar dengan Google**). |
 | `app/forgot-password/page.tsx` & `app/reset-password/page.tsx` | Halaman permintaan tautan reset password (dilengkapi countdown timer anti-spam) dan form penggantian password baru. |
 | `app/dashboard/page.tsx` | Server Component pemuat data toko (termasuk `qris_url` & `bank_info`) dan produk untuk dashboard merchant. |
-| `app/dashboard/DashboardClient.tsx` | Orkestrator utama dashboard merchant yang mengelola state produk, mode edit produk (`editingProduct`), banner pengingat WhatsApp pendaftar Google baru, status toko, serta modal pengaturan & QR (`DashboardHeader.tsx`, `StoreOverviewCards.tsx`, `AddProductForm.tsx`, `ProductList.tsx`, dan `types.ts`). |
+| `app/dashboard/DashboardClient.tsx` | Orkestrator utama dashboard merchant yang mengelola state produk, mode edit produk (`editingProduct`), banner pengingat WhatsApp pendaftar Google baru, status toko, pemuatan dinamis SDK Duitku POP (`window.checkout.process`), serta modal pengaturan & QR. |
+| `app/dashboard/DashboardHeader.tsx` | Header navigasi dashboard merchant (logo toko, pengalih tema, tombol profil toko, lihat toko, dan keluar). |
+| `app/dashboard/StoreOverviewCards.tsx` | Tiga kartu ringkasan dashboard: status buka/tutup toko + salin link & QR, kuota produk aktif, serta status & tombol upgrade/perpanjangan paket PRO. |
 | `app/dashboard/AddProductForm.tsx` | Form dual-mode (Tambah & Edit Produk) dengan validasi ukuran foto dari `.env`, upload/ganti/hapus foto, harga coret sejajar, dan pengelolaan varian PRO. |
 | `app/dashboard/ProductList.tsx` | Daftar produk merchant dengan indikator item yang sedang diedit, toggle stok instan, tombol edit, dan tombol hapus. |
 | `app/s/[slug]/page.tsx` | Server Component & SEO metadata dinamis untuk halaman katalog publik toko (termasuk status PRO, QRIS, dan info rekening). |
@@ -118,8 +126,8 @@
 | `app/api/products/route.ts` | CRUD Produk (`POST`, `PUT` edit lengkap + hapus foto lama ImageKit, `PATCH` stok, `DELETE` + hapus file ImageKit), validasi ukuran foto dari `.env`, harga coret, validasi varian PRO, dan kuota 10 produk FREE. |
 | `app/api/categories/route.ts` | CRUD Kategori produk (`GET`, `POST`, `DELETE`). |
 | `app/api/imagekit/auth/route.ts` | Generator token otentikasi upload langsung dari browser ke ImageKit.io. |
-| `app/api/subscription/checkout/route.ts` | Pembuatan sesi checkout PRO ke iPaymu dengan pengecekan transaksi `PENDING` aktif (< 23 jam). |
-| `app/api/webhook/ipaymu/route.ts` | Penerima callback pelunasan iPaymu yang mengaktifkan & memperpanjang masa aktif PRO secara idempoten serta mengirim nota digital ke email merchant. |
+| `app/api/subscription/checkout/route.ts` | Pembuatan sesi checkout PRO ke Duitku POP (`createInvoice`), pembersihan transaksi `PENDING` > 23 jam, serta *reuse* transaksi `PENDING` aktif (< 23 jam) beserta `reference`. |
+| `app/api/webhook/duitku/route.ts` | Penerima callback pelunasan Duitku dengan validasi signature MD5 & nominal yang mengaktifkan/memperpanjang masa aktif PRO secara idempoten serta mengirim nota digital ke email merchant. |
 
 ---
 
@@ -143,6 +151,7 @@
 * `NEXT_PUBLIC_PASSWORD_RESET_COOLDOWN="60"`
 * `NEXT_PUBLIC_MAX_PRODUCT_IMAGE_MB="5"`
 * `NEXT_PUBLIC_MAX_QRIS_IMAGE_MB="2"`
+* `NEXT_PUBLIC_DUITKU_ENV="sandbox"` *(ubah ke `"production"` saat live)*
 
 ### B. Identitas Usaha & Halaman Legalitas
 
@@ -159,7 +168,7 @@
 * **Database TiDB Cloud:** `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
 * **Autentikasi & Google OAuth:** `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 * **ImageKit & Resend:** `IMAGEKIT_PRIVATE_KEY`, `RESEND_API_KEY`, `FROM_EMAIL`
-* **Payment Gateway iPaymu:** `IPAYMU_VA`, `IPAYMU_API_KEY`, `IPAYMU_BASE_URL` (`[https://my.ipaymu.com/api/v2](https://my.ipaymu.com/api/v2)` untuk produksi)
+* **Payment Gateway Duitku:** `DUITKU_MERCHANT_CODE`, `DUITKU_API_KEY`, `DUITKU_BASE_URL` (`[https://api-sandbox.duitku.com](https://api-sandbox.duitku.com)` untuk pengujian, `[https://api-prod.duitku.com](https://api-prod.duitku.com)` untuk produksi)
 
 ---
 
@@ -177,9 +186,15 @@
 * Pastikan subdomain `notif.katalog-wa.my.id` berstatus **Verified** di dashboard Resend dengan record DNS DKIM & SPF aktif.
 
 
-4. **Keamanan & Akses Webhook:**
-* Pastikan **Vercel Deployment Protection** berstatus **Disabled** pada domain produksi agar server iPaymu dapat mengakses `POST /api/webhook/ipaymu` tanpa terblokir HTTP 401.
+4. **Konfigurasi Proyek di Dashboard Merchant Duitku:**
+* Unggah logo resmi **KatalogWA** pada menu *Edit Proyek* agar tampil pada modal pop-up pembayaran.
+* Isi **Callback URL** dengan `[https://katalog-wa.my.id/api/webhook/duitku](https://katalog-wa.my.id/api/webhook/duitku)` dan **Return URL** dengan `[https://katalog-wa.my.id/dashboard?payment=return](https://katalog-wa.my.id/dashboard?payment=return)`.
+* Kosongkan/nonaktifkan pembatasan Whitelist IP pada pengaturan proyek Duitku agar request dari serverless Vercel tidak terblokir.
 
 
-5. **Peralihan ke Pembayaran Live iPaymu:**
-* Ganti `IPAYMU_VA`, `IPAYMU_API_KEY`, dan `IPAYMU_BASE_URL` dari kredensial Sandbox ke kredensial Produksi di Vercel lalu lakukan **Redeploy**.
+5. **Keamanan & Akses Webhook:**
+* Pastikan **Vercel Deployment Protection** berstatus **Disabled** pada domain produksi agar server Duitku dapat mengakses `POST /api/webhook/duitku` tanpa terblokir HTTP 401.
+
+
+6. **Peralihan ke Pembayaran Live Duitku:**
+* Ganti `DUITKU_MERCHANT_CODE`, `DUITKU_API_KEY`, `DUITKU_BASE_URL` (`[https://api-prod.duitku.com](https://api-prod.duitku.com)`), dan `NEXT_PUBLIC_DUITKU_ENV` (`production`) dari kredensial Sandbox ke kredensial Produksi di Vercel lalu lakukan **Redeploy**.

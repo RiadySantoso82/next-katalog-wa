@@ -43,7 +43,7 @@ export async function POST() {
 
     // 2. Cek apakah masih ada sesi transaksi PENDING yang belum expired (< 23 jam)
     const [pendingRows] = await db.execute<RowDataPacket[]>(
-      `SELECT payment_url, merchant_order_id 
+      `SELECT payment_url, merchant_order_id, gateway_reference 
        FROM subscription_transactions 
        WHERE store_id = ? 
          AND status = 'PENDING' 
@@ -54,9 +54,10 @@ export async function POST() {
       [store.id, PRO_PRICE]
     );
 
-    if (pendingRows[0]?.payment_url) {
+    if (pendingRows[0]?.payment_url && pendingRows[0]?.gateway_reference) {
       return NextResponse.json({
         success: true,
+        reference: pendingRows[0].gateway_reference,
         paymentUrl: pendingRows[0].payment_url,
         url: pendingRows[0].payment_url,
         merchantOrderId: pendingRows[0].merchant_order_id,
@@ -110,6 +111,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      reference: duitkuSession.reference,
       paymentUrl: duitkuSession.paymentUrl,
       url: duitkuSession.paymentUrl,
       merchantOrderId,

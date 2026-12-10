@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import StoreQrModal from '@/components/StoreQrModal';
@@ -11,6 +11,23 @@ import StoreOverviewCards from './StoreOverviewCards';
 import AddProductForm from './AddProductForm';
 import ProductList from './ProductList';
 import { StoreInfo, ProductItem } from './types';
+
+declare global {
+  interface Window {
+    checkout?: {
+      process: (
+        reference: string,
+        options: {
+          defaultLanguage?: 'id' | 'en';
+          successEvent?: (result: unknown) => void;
+          pendingEvent?: (result: unknown) => void;
+          errorEvent?: (result: unknown) => void;
+          closeEvent?: (result: unknown) => void;
+        }
+      ) => void;
+    };
+  }
+}
 
 export default function DashboardClient({
   store: initialStore,
@@ -31,6 +48,31 @@ export default function DashboardClient({
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
+
+  useEffect(() => {
+    setStore(initialStore);
+  }, [initialStore]);
+
+  useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
+
+  const duitkuScriptUrl =
+    process.env.NEXT_PUBLIC_DUITKU_ENV === 'production'
+      ? 'https://app-prod.duitku.com/lib/js/duitku.js'
+      : 'https://app-sandbox.duitku.com/lib/js/duitku.js';
+
+  // Muat SDK Duitku POP secara dinamis di browser tanpa tag <Script> React
+  useEffect(() => {
+    const scriptId = 'duitku-pop-sdk';
+    if (document.getElementById(scriptId)) return;
+
+    const script = document.createElement('script');
+    script.id = scriptId;
+    script.src = duitkuScriptUrl;
+    script.async = true;
+    document.body.appendChild(script);
+  }, [duitkuScriptUrl]);
 
   const publicCatalogUrl = `${appUrl}/s/${store.slug}`;
   const targetIsOpen = store.isOpen !== 1;
@@ -95,16 +137,38 @@ export default function DashboardClient({
       const res = await fetch('/api/subscription/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          planDays: 30,
-          buyerPhone: store.whatsappNumber || undefined,
-        }),
       });
       const data = await res.json();
-      if (res.ok && data.paymentUrl) {
+
+      if (!res.ok) {
+        alert(data.error || 'Gagal memproses pembayaran Duitku');
+        setUpgrading(false);
+        return;
+      }
+
+      if (typeof window !== 'undefined' && window.checkout && data.reference) {
+        setUpgrading(false);
+        window.checkout.process(data.reference, {
+          defaultLanguage: 'id',
+          successEvent: () => {
+            setTimeout(() => {
+              router.refresh();
+            }, 1500);
+          },
+          pendingEvent: () => {
+            router.refresh();
+          },
+          errorEvent: () => {
+            alert('Pembayaran gagal diproses. Silakan coba kembali.');
+          },
+          closeEvent: () => {
+            router.refresh();
+          },
+        });
+      } else if (data.paymentUrl) {
         window.location.href = data.paymentUrl;
       } else {
-        alert(data.error || 'Gagal memproses pembayaran iPaymu');
+        alert('Sesi pembayaran tidak valid');
         setUpgrading(false);
       }
     } catch {
@@ -128,7 +192,6 @@ export default function DashboardClient({
       />
 
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
-        {/* Banner Pengingat Lengkapi Profil (Khusus Pendaftar Google Baru) */}
         {isMissingWhatsapp && (
           <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
